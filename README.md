@@ -106,7 +106,7 @@ $$\text{Sensors} \rightarrow \text{Weather Forecast} \rightarrow \text{AI Engine
 
 ### Step 1: Clone Repository
 ```bash
-git clone https://github.com/your-username/smartsugar.git
+git clone https://github.com/ManavParekh13/smartsugar.git
 cd smartsugar
 ```
 
@@ -128,6 +128,12 @@ npm run dev      # Starts Vite dev server on http://localhost:5173
 ```
 
 Open your browser at: **`http://localhost:5173`**
+
+### Running the tests
+```bash
+cd backend
+npm test      # 20 unit tests: irrigation engine rules and the multilingual assistant
+```
 
 ---
 
