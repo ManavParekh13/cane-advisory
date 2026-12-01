@@ -2,18 +2,10 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./helpers');
 const Irrigation = require('../../models/Irrigation');
-const { baselineLitres } = require('../../services/analyticsService');
 
 before(h.setup);
 after(h.teardown);
 beforeEach(h.clearDb);
-
-test('baseline: 75 mm every 10 days on 1 acre for 10 days is about 303,515 litres', () => {
-  // 4046.86 m² × 0.075 m = 303.5 m³ = 303,515 L
-  assert.equal(baselineLitres(1, 10), 303515);
-  assert.equal(baselineLitres(2, 5), 303515);
-  assert.equal(baselineLitres(0, 30), 0);
-});
 
 test('analytics requires a token', async () => {
   const res = await h.request().get('/api/stats/analytics');
@@ -28,9 +20,9 @@ test('a new farmer gets zeros, not invented figures', async () => {
   assert.equal(d.summary.plots, 0);
   assert.equal(d.summary.recommendations, 0);
   assert.equal(d.summary.acceptanceRate, null);
-  assert.equal(d.summary.estimatedSavingsPct, null);
   assert.equal(d.water.length, 6);
-  assert.ok(d.water.every((w) => w.appliedLitres === 0 && w.baselineLitres === 0));
+  assert.ok(d.water.every((w) => w.appliedLitres === 0 && w.recommendedLitres === 0));
+  assert.ok(!('estimatedSavingsPct' in d.summary), 'no savings claim against a hypothetical baseline');
   assert.match(d.method.note, /not field-measured/);
 });
 
@@ -42,7 +34,7 @@ test('analytics reflects the farmer’s real recommendations, irrigations and se
   const gen = () => h.request().post('/api/recommendations/generate').set(h.auth(token)).send({ plotId });
   const r1 = (await gen()).body.data;
   const r2 = (await gen()).body.data;
-  await gen();
+  const r3 = (await gen()).body.data;
   await h.request().put(`/api/recommendations/${r1._id}/accept`).set(h.auth(token));
   await h.request().put(`/api/recommendations/${r2._id}/reject`).set(h.auth(token));
   await Irrigation.create({ plotId, scheduledDate: new Date(), duration: 2, waterQuantity: 10000, status: 'Completed', source: 'Manual Schedule' });
@@ -59,7 +51,10 @@ test('analytics reflects the farmer’s real recommendations, irrigations and se
   // accepted recommendation scheduled for tomorrow (future water is not "applied").
   assert.ok(new Date(r1.recommendedDate) > new Date(), 'accepted recommendation is scheduled in the future');
   assert.equal(thisMonth.appliedLitres, 10000);
-  assert.ok(thisMonth.baselineLitres > 0);
+  // Recommended: r1 (accepted) + r3 (pending); r2 was rejected and is excluded.
+  assert.equal(thisMonth.recommendedLitres, r1.waterRequirement + r3.waterRequirement);
+  assert.notEqual(r2.waterRequirement, 0, 'the rejected one would have changed the total');
+  assert.equal(d.summary.waterRecommendedLitres, r1.waterRequirement + r3.waterRequirement);
   assert.equal(d.recommendationsByStatus.Pending, 1);
   assert.equal(d.advisorySources['rule-based'], 3);
   assert.equal(d.moistureTrend.length, 1, 'baseline sensor readings from plot creation');
