@@ -1,21 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 
-// Pages
-import Home from './pages/Home';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import Farms from './pages/Farms';
-import FarmMapPage from './pages/FarmMapPage';
-import Advisory from './pages/Advisory';
-import Weather from './pages/Weather';
-import Assistant from './pages/Assistant';
-import IrrigationHistory from './pages/IrrigationHistory';
-import AdminDashboard from './pages/AdminDashboard';
+// Pages are code-split: each route downloads its own chunk on first visit, so heavy
+// libraries (Recharts, Leaflet) are only loaded by the pages that use them.
+const Home = lazy(() => import('./pages/Home'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Farms = lazy(() => import('./pages/Farms'));
+const FarmMapPage = lazy(() => import('./pages/FarmMapPage'));
+const Advisory = lazy(() => import('./pages/Advisory'));
+const Weather = lazy(() => import('./pages/Weather'));
+const Assistant = lazy(() => import('./pages/Assistant'));
+const IrrigationHistory = lazy(() => import('./pages/IrrigationHistory'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+
+const PageLoader = () => (
+  <div className="min-h-[50vh] flex items-center justify-center" role="status" aria-label="Loading page">
+    <div className="w-8 h-8 border-4 border-agri-800 border-t-transparent rounded-full animate-spin" />
+  </div>
+);
 
 // Protected Route for Farmers & Logged in users
 const ProtectedRoute = ({ children }) => {
@@ -91,6 +98,7 @@ function App() {
     <AuthProvider>
       <Router>
         <Layout>
+          <Suspense fallback={<PageLoader />}>
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<Home />} />
@@ -168,6 +176,7 @@ function App() {
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </Layout>
       </Router>
     </AuthProvider>
