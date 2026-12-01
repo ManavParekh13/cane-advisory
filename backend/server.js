@@ -54,19 +54,13 @@ app.get('/', (req, res) => {
   });
 });
 
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'UP',
-    timestamp: new Date().toISOString(),
-    service: 'SmartSugar-Backend'
-  });
-});
+// Health check connects to the DB itself so it can report 'down' instead of erroring.
+app.get('/api/health', require('./controllers/healthController').health);
 
 // Make sure the DB is connected before any route runs. On Vercel, startServer() never
 // runs (api/index.js only require()s this file), so this is the only place a connection
 // is opened. connectDB() returns immediately once connected.
 app.use('/api', async (req, res, next) => {
-  if (req.path === '/health') return next();
   try {
     await connectDB();
     next();
