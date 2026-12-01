@@ -1,0 +1,42 @@
+name: Uptime
+
+# Daily check that the live site and API are up. Vercel doesn't sleep, but this catches
+# breakages (failed deploys, expired secrets, a paused database) and the health check's
+# database read counts as real activity, which keeps the free Atlas cluster from pausing.
+# It stops by itself after CHECK_UNTIL (deploy date 2026-12-01 + 35 days).
+
+on:
+  schedule:
+    - cron: '23 2 * * *' # 02:23 UTC daily (07:53 IST), off-peak
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  CHECK_UNTIL: '2027-01-05'
+  SITE_URL: https://cane-advisory.vercel.app
+  HEALTH_URL: https://cane-advisory.vercel.app/api/health
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Stop after the uptime window
+        id: window
+        run: |
+          if [ "$(date -u +%F)" \> "$CHECK_UNTIL" ]; then
+            echo "uptime window ended ($CHECK_UNTIL)"
+            echo "ended=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Frontend responds
+        if: steps.window.outputs.ended != 'true'
+        run: curl -fsS --retry 3 --retry-delay 30 --max-time 120 -o /dev/null -w "%{http_code} in %{time_total}s\n" "$SITE_URL"
+
+      - name: API health and database
+        if: steps.window.outputs.ended != 'true'
+        run: |
+          body=$(curl -fsS --retry 3 --retry-delay 30 --max-time 120 "$HEALTH_URL")
+          echo "$body"
+          echo "$body" | grep -q '"db":"ok"' || { echo "::error::database is not ok"; exit 1; }
