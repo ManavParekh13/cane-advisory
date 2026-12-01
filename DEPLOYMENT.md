@@ -1,4 +1,4 @@
-# Deploying SmartSugar (Vercel + MongoDB Atlas, free tiers)
+# Deploying Cane Advisory (Vercel + MongoDB Atlas, free tiers)
 
 The repo already contains a `vercel.json`: the React app is built from `frontend/` and every `/api/*`
 request is served by the Express app through `api/index.js`.
@@ -6,9 +6,9 @@ request is served by the Express app through `api/index.js`.
 ## 1. Create the database (MongoDB Atlas)
 
 1. Create a free **M0** cluster at <https://www.mongodb.com/atlas>.
-2. Add a database user (username + password).
+2. Add a database user with a generated password and **readWrite on the `cane_advisory` database only** (not Atlas admin).
 3. Under **Network Access**, allow `0.0.0.0/0`. Vercel does not use fixed IP addresses.
-4. Copy the connection string: `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/smartsugar`.
+4. Copy the connection string: `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/cane_advisory`.
 
 ## 2. Seed the demo data (once)
 
@@ -36,6 +36,7 @@ embedded database.
    | `MONGO_URI` | your Atlas connection string |
    | `JWT_SECRET` | a long random string (for example `openssl rand -hex 32`) |
    | `JWT_EXPIRE` | `7d` |
+   | `GEMINI_API_KEY` | optional: a Google AI Studio key (free tier). Without it, advisories use the built-in templates |
 
    **Do not set `NODE_ENV` in Vercel.** Vercel applies env vars to the build too, and with `NODE_ENV=production`
    `npm install` skips devDependencies, so the frontend build fails with `vite: command not found`. It isn't needed:
@@ -64,3 +65,6 @@ embedded database.
   themselves. To get live readings, host the backend on a service that keeps a process running (Render
   or Railway) and set `VITE_API_URL` for the frontend to that backend's URL.
 - **Cold starts**: the first request after a quiet period can take a few seconds.
+- **Gemini free tier**: requests are rate-limited. When the limit is reached, advisories and chat fall back to the
+  built-in templates and are labelled "Rule-based fallback"; the irrigation numbers are unaffected.
+- **News**: headlines come from Google News RSS, cached 30 minutes in the function and at Vercel's CDN.
