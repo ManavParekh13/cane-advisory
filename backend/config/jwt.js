@@ -2,7 +2,7 @@
 // fatal misconfiguration: falling back to a value that is public in this repo would let
 // anyone forge login tokens. Local development keeps a dev-only fallback so the
 // zero-config embedded-DB mode still works.
-const DEV_FALLBACK_SECRET = 'smartsugar-dev-only-insecure-secret';
+const DEV_FALLBACK_SECRET = 'cane-advisory-dev-only-insecure-secret';
 
 const isProductionLike = () => process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 

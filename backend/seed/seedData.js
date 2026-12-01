@@ -577,7 +577,7 @@ const seedData = async (isCli = true) => {
     ]);
 
     console.log('----------------------------------------------------');
-    console.log('✅ SmartSugar Database Seeding Completed Successfully!');
+    console.log('✅ Cane Advisory Database Seeding Completed Successfully!');
     console.log('----------------------------------------------------');
     console.log('Demo Login Credentials:');
     console.log('Farmer Account:');

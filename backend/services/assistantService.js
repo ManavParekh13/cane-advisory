@@ -1,5 +1,5 @@
 /**
- * SmartSugar Multilingual AI Farmer Assistant Service
+ * Cane Advisory multilingual assistant (keyword rules; used when Gemini is unavailable)
  * Supports English, Hindi, Marathi, Kannada
  * Answers questions contextually based on farmer's plots, sensor telemetry, and weather.
  */
@@ -49,7 +49,7 @@ const getAssistantResponse = async ({ message, language = 'en', user, plot, late
         return `Crop Health status for ${plotName}: ${healthStatus}. Sugarcane is currently in ${stage}. Ensure timely nutrition (Urea/Potash fertigation) along with the upcoming irrigation cycle.`;
       },
       general: () => {
-        return `Hello ${user ? user.name : 'Farmer'}! I am SmartSugar AI Assistant. I monitor your sugarcane plots in real-time. You can ask me: "Should I irrigate today?", "When is my next irrigation?", "How much water do I need?", or "Check weather forecast".`;
+        return `Hello ${user ? user.name : 'Farmer'}! I am the Cane Advisory assistant. I monitor your sugarcane plots in real-time. You can ask me: "Should I irrigate today?", "When is my next irrigation?", "How much water do I need?", or "Check weather forecast".`;
       }
     },
     hi: {

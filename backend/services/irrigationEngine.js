@@ -1,5 +1,5 @@
 /**
- * SmartSugar AI Irrigation Recommendation Engine (Rule-based Agronomic AI Simulation)
+ * Cane Advisory irrigation recommendation engine (deterministic agronomic rules)
  *
  * Models crop water requirement for sugarcane based on:
  * - Soil Moisture & Soil Temperature

@@ -36,7 +36,7 @@ if (process.env.NODE_ENV === 'development') {
 app.get('/', (req, res) => {
   res.json({
     success: true,
-    message: 'SmartSugar – AI Irrigation Advisory System API is running',
+    message: 'Cane Advisory API is running',
     version: '1.0.0',
     endpoints: {
       auth: '/api/auth',
@@ -102,7 +102,7 @@ const startServer = async () => {
 
     const server = app.listen(PORT, () => {
       console.log(`====================================================`);
-      console.log(`🌱 SmartSugar Backend Server running on port ${PORT}`);
+      console.log(`🌱 Cane Advisory API running on port ${PORT}`);
       console.log(`📡 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log(`🌐 Base URL: http://localhost:${PORT}`);
       console.log(`====================================================`);

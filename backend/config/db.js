@@ -19,7 +19,7 @@ const connectDB = async () => {
 
 const openConnection = async () => {
   try {
-    const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/smartsugar';
+    const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/cane_advisory';
     
     // Attempt standard connection with 3s timeout
     const conn = await mongoose.connect(mongoUri, {
