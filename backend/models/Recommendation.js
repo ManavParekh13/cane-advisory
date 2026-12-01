@@ -81,6 +81,11 @@ const recommendationSchema = new mongoose.Schema(
       type: String,
       default: null
     },
+    // Which Gemini model wrote the advisory (null for the rule-based fallback).
+    advisoryModel: {
+      type: String,
+      default: null
+    },
     status: {
       type: String,
       enum: ['Pending', 'Accepted', 'Rejected', 'Completed'],

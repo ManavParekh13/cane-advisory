@@ -61,6 +61,7 @@ exports.chatWithAssistant = async (req, res, next) => {
       language,
       source,
       fallbackReason: gemini.text ? null : gemini.reason,
+      model: gemini.model,
       timestamp: new Date()
     });
 

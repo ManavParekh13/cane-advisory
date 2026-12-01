@@ -92,6 +92,48 @@ test('with a key, Gemini text is used and labelled as such', async () => {
   assert.ok(calls[0].config.systemInstruction.includes('never change it'));
 });
 
+test('an overloaded main model (503) falls through to the fallback model', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  const r = rec(30);
+  const { factory, calls } = fakeClient((req) => {
+    if (req.model === 'gemini-3.5-flash') throw Object.assign(new Error('503 UNAVAILABLE: model overloaded'), { status: 503 });
+    return { text: `Irrigate tomorrow for ${r.duration} hours.` };
+  });
+  writer.setClientFactory(factory);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const out = await writer.writeIrrigationAdvisory(r, plot, 'en');
+    assert.equal(out.source, 'gemini');
+    assert.equal(out.model, 'gemini-flash-lite-latest');
+    assert.deepEqual(calls.map((c) => c.model), ['gemini-3.5-flash', 'gemini-flash-lite-latest']);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test('GEMINI_MODEL and GEMINI_FALLBACK_MODELS configure the model chain', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  process.env.GEMINI_MODEL = 'model-a';
+  process.env.GEMINI_FALLBACK_MODELS = 'model-b, model-c';
+  const { factory, calls } = fakeClient(() => {
+    throw Object.assign(new Error('404 not found'), { status: 404 });
+  });
+  writer.setClientFactory(factory);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const out = await writer.writeIrrigationAdvisory(rec(30), plot, 'en');
+    assert.deepEqual(calls.map((c) => c.model), ['model-a', 'model-b', 'model-c']);
+    assert.equal(out.source, 'rule-based');
+    assert.equal(out.fallbackReason, 'api-error-404');
+  } finally {
+    console.warn = warn;
+    delete process.env.GEMINI_MODEL;
+    delete process.env.GEMINI_FALLBACK_MODELS;
+  }
+});
+
 test('the Gemini prompt contains agronomic values but no plot, farm or user names', () => {
   const prompt = writer.buildAdvisoryPrompt(rec(30), plot, 'en');
   assert.match(prompt, /Soil moisture: 30%/);
@@ -162,5 +204,5 @@ test('a hanging Gemini call times out (GEMINI_TIMEOUT_MS) and falls back', { tim
 
 test('chat answers return null without a key so the caller can use the keyword assistant', async () => {
   const answer = await writer.writeChatAnswer({ message: 'When should I irrigate?', language: 'en', plot, latestMoisture: 30, weather: dry });
-  assert.deepEqual(answer, { text: null, reason: 'not-configured' });
+  assert.deepEqual(answer, { text: null, model: null, reason: 'not-configured' });
 });

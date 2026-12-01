@@ -80,6 +80,7 @@ test('with Gemini configured, its advisory is stored with source "gemini" while 
   const res = await generate(owner.token, { plotId, language: 'mr' });
   const rec = res.body.data;
   assert.equal(rec.advisorySource, 'gemini');
+  assert.equal(rec.advisoryModel, 'gemini-3.5-flash');
   assert.equal(rec.advisoryLanguage, 'mr');
   assert.match(rec.advisoryText, /Irrigate lightly tomorrow/);
   assert.equal(rec.duration, baseline.duration, 'Gemini does not change the engine decision');

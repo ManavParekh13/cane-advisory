@@ -12,8 +12,17 @@ const { GoogleGenAI } = require('@google/genai');
 
 const LANGUAGES = { en: 'English', hi: 'Hindi', mr: 'Marathi', kn: 'Kannada' };
 const DEFAULT_MODEL = 'gemini-3.5-flash';
-const DEFAULT_TIMEOUT_MS = 12000;
+// Tried in order when the main model is overloaded (503), rate-limited (429), missing or slow.
+const DEFAULT_FALLBACK_MODELS = 'gemini-flash-lite-latest';
+const DEFAULT_TIMEOUT_MS = 15000; // total budget across all models
 const timeoutMs = () => Number(process.env.GEMINI_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
+const modelChain = () => [
+  process.env.GEMINI_MODEL || DEFAULT_MODEL,
+  ...String(process.env.GEMINI_FALLBACK_MODELS ?? DEFAULT_FALLBACK_MODELS)
+    .split(',')
+    .map((m) => m.trim())
+    .filter(Boolean)
+].filter((m, i, all) => all.indexOf(m) === i);
 
 let clientFactory = (apiKey) => new GoogleGenAI({ apiKey });
 let cachedClient = null;
@@ -52,39 +61,58 @@ const reasonFor = (err) => {
   return Number.isInteger(status) ? `api-error-${status}` : 'api-error';
 };
 
-/**
- * Calls Gemini with a hard timeout.
- * Returns { text, reason }: text is null on failure and reason says why
- * ('not-configured' | 'timeout' | 'api-error-<status>' | 'api-error' | 'empty-response').
- */
-const generateDetailed = async ({ prompt, systemInstruction, maxOutputTokens = 1024 }) => {
-  const client = getClient();
-  if (!client) return { text: null, reason: 'not-configured' };
-  const ms = timeoutMs();
+/** One Gemini call with its own timeout. Resolves to text ('' if empty); rejects on error. */
+const callModel = async (client, model, { prompt, systemInstruction, maxOutputTokens }, ms) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
     const response = await Promise.race([
       client.models.generateContent({
-        model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
+        model,
         contents: prompt,
         config: { systemInstruction, maxOutputTokens, temperature: 0.4, abortSignal: controller.signal }
       }),
       new Promise((_, reject) =>
         controller.signal.addEventListener('abort', () =>
-          reject(Object.assign(new Error(`Gemini timed out after ${ms} ms`), { isTimeout: true }))
+          reject(Object.assign(new Error(`${model} timed out after ${ms} ms`), { isTimeout: true }))
         )
       )
     ]);
-    const text = cleanText(response && response.text);
-    return text ? { text, reason: null } : { text: null, reason: 'empty-response' };
-  } catch (err) {
-    const reason = reasonFor(err);
-    console.warn(`[Gemini] falling back to rule-based text (${reason}):`, String(err.message).slice(0, 300));
-    return { text: null, reason };
+    return cleanText(response && response.text);
   } finally {
     clearTimeout(timer);
   }
+};
+
+/**
+ * Asks Gemini, trying the main model and then each fallback model, within one total time
+ * budget (the main model gets half of it when fallbacks exist).
+ * Returns { text, model, reason }: on success text is set and model says which one answered;
+ * on failure text is null and reason is the last failure
+ * ('not-configured' | 'timeout' | 'api-error-<status>' | 'api-error' | 'empty-response').
+ */
+const generateDetailed = async ({ prompt, systemInstruction, maxOutputTokens = 1024 }) => {
+  const client = getClient();
+  if (!client) return { text: null, model: null, reason: 'not-configured' };
+  const models = modelChain();
+  const deadline = Date.now() + timeoutMs();
+  let reason = 'api-error';
+  for (let i = 0; i < models.length; i++) {
+    const remaining = deadline - Date.now();
+    // Always try the main model; only skip fallbacks when too little time is left.
+    if (i > 0 && remaining < 500) break;
+    const isLast = i === models.length - 1;
+    const budget = isLast ? remaining : Math.floor(remaining / 2);
+    try {
+      const text = await callModel(client, models[i], { prompt, systemInstruction, maxOutputTokens }, budget);
+      if (text) return { text, model: models[i], reason: null };
+      reason = 'empty-response';
+    } catch (err) {
+      reason = reasonFor(err);
+    }
+    console.warn(`[Gemini] ${models[i]} failed (${reason})${isLast ? '; using rule-based text' : '; trying next model'}`);
+  }
+  return { text: null, model: null, reason };
 };
 
 // ---------------------------------------------------------------------------
@@ -182,19 +210,20 @@ const buildAdvisoryPrompt = (rec, plot, language) => {
 };
 
 /**
- * Returns { text, source: 'gemini' | 'rule-based', language, fallbackReason }.
+ * Returns { text, source: 'gemini' | 'rule-based', language, model, fallbackReason }.
  * Gemini text is rejected (falls back) if it omits the irrigation hours, so a reworded
  * advisory can never silently contradict the engine. fallbackReason is null for Gemini text.
  */
 const writeIrrigationAdvisory = async (rec, plot, language = 'en') => {
   const lang = normalizeLanguage(language);
-  const { text, reason } = await generateDetailed({ prompt: buildAdvisoryPrompt(rec, plot, lang), systemInstruction: ADVISORY_SYSTEM });
+  const { text, reason, model } = await generateDetailed({ prompt: buildAdvisoryPrompt(rec, plot, lang), systemInstruction: ADVISORY_SYSTEM });
   const mentionsHours = rec.duration > 0 ? Boolean(text && text.includes(String(rec.duration))) : true;
-  if (text && mentionsHours) return { text, source: 'gemini', language: lang, fallbackReason: null };
+  if (text && mentionsHours) return { text, source: 'gemini', language: lang, model, fallbackReason: null };
   return {
     text: ruleBasedAdvisory(rec, plot, lang),
     source: 'rule-based',
     language: lang,
+    model: null,
     fallbackReason: text ? 'missing-engine-hours' : reason
   };
 };
@@ -224,7 +253,7 @@ const buildChatPrompt = ({ message, language, plot, latestMoisture, weather }) =
 };
 
 /**
- * Returns { text, reason }: Gemini's answer, or text null (with the reason) so the caller
+ * Returns { text, model, reason }: Gemini's answer, or text null (with the reason) so the caller
  * can use its rule-based assistant.
  */
 const writeChatAnswer = async (ctx) =>

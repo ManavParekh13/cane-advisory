@@ -37,6 +37,10 @@ const chatMessageSchema = new mongoose.Schema(
       type: String,
       default: null
     },
+    model: {
+      type: String,
+      default: null
+    },
     timestamp: {
       type: Date,
       default: Date.now
