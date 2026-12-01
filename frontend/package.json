@@ -1,5 +1,5 @@
 {
-  "name": "smartsugar-frontend",
+  "name": "cane-advisory-frontend",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -33,5 +33,6 @@
     "tailwindcss": "^3.4.6",
     "vite": "^5.3.4",
     "vitest": "^3.2.7"
-  }
+  },
+  "description": ""
 }

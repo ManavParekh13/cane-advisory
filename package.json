@@ -1,8 +1,8 @@
 {
-  "name": "smartsugar",
+  "name": "cane-advisory",
   "version": "1.0.0",
   "private": true,
-  "description": "SmartSugar - AI-Driven Precision Irrigation Advisory System for Sugarcane Farming",
+  "description": "Cane Advisory: AI irrigation advisory for sugarcane farmers",
   "scripts": {
     "build": "cd frontend && npm install && npm run build",
     "start": "cd backend && npm start",
@@ -10,10 +10,12 @@
     "dev:backend": "cd backend && npm run dev"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
+    "fast-xml-parser": "^5.12.1",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.5.2",
     "morgan": "^1.10.0",
