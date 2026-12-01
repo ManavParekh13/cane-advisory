@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>"sugarcane India when:7d" - Google News</title>
+    <item>
+      <title>Sugarcane FRP raised for 2026-27 season - The Hindu BusinessLine</title>
+      <link>https://news.google.com/rss/articles/AAA?oc=5</link>
+      <guid isPermaLink="false">AAA</guid>
+      <pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate>
+      <description>&lt;a href="https://news.google.com/rss/articles/AAA"&gt;Sugarcane FRP raised&lt;/a&gt;</description>
+      <source url="https://www.thehindubusinessline.com">The Hindu BusinessLine</source>
+    </item>
+    <item>
+      <title>Drip irrigation subsidy extended in Maharashtra - Down To Earth</title>
+      <link>https://news.google.com/rss/articles/BBB?oc=5</link>
+      <guid isPermaLink="false">BBB</guid>
+      <pubDate>Tue, 01 Dec 2026 08:30:00 GMT</pubDate>
+      <source url="https://www.downtoearth.org.in">Down To Earth</source>
+    </item>
+    <item>
+      <title>Item without a usable link</title>
+      <link>javascript:alert(1)</link>
+      <guid isPermaLink="false">CCC</guid>
+      <pubDate>Tue, 01 Dec 2026 09:00:00 GMT</pubDate>
+      <source url="https://example.com">Example</source>
+    </item>
+  </channel>
+</rss>

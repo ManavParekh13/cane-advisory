@@ -57,6 +57,9 @@ app.get('/', (req, res) => {
 // Health check connects to the DB itself so it can report 'down' instead of erroring.
 app.get('/api/health', require('./controllers/healthController').health);
 
+// Live news needs no database, so it is served before the DB-connect middleware.
+app.get('/api/news', require('./controllers/newsController').listNews);
+
 // Make sure the DB is connected before any route runs. On Vercel, startServer() never
 // runs (api/index.js only require()s this file), so this is the only place a connection
 // is opened. connectDB() returns immediately once connected.
