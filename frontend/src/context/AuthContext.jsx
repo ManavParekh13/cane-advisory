@@ -5,12 +5,12 @@ const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('smartsugar_token'));
+  const [token, setToken] = useState(localStorage.getItem('caneadvisory_token'));
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchCurrentUser = async () => {
-      const savedToken = localStorage.getItem('smartsugar_token');
+      const savedToken = localStorage.getItem('caneadvisory_token');
       if (savedToken) {
         try {
           const res = await api.get('/auth/me');
@@ -19,7 +19,7 @@ export const AuthProvider = ({ children }) => {
           }
         } catch (err) {
           console.warn('[Auth] Token verification failed:', err.message);
-          localStorage.removeItem('smartsugar_token');
+          localStorage.removeItem('caneadvisory_token');
           setToken(null);
           setUser(null);
         }
@@ -36,7 +36,7 @@ export const AuthProvider = ({ children }) => {
       if (res.data.success) {
         const receivedToken = res.data.token;
         const receivedUser = res.data.user;
-        localStorage.setItem('smartsugar_token', receivedToken);
+        localStorage.setItem('caneadvisory_token', receivedToken);
         setToken(receivedToken);
         setUser(receivedUser);
         return { success: true, user: receivedUser };
@@ -55,7 +55,7 @@ export const AuthProvider = ({ children }) => {
       if (res.data.success) {
         const receivedToken = res.data.token;
         const receivedUser = res.data.user;
-        localStorage.setItem('smartsugar_token', receivedToken);
+        localStorage.setItem('caneadvisory_token', receivedToken);
         setToken(receivedToken);
         setUser(receivedUser);
         return { success: true, user: receivedUser };
@@ -74,7 +74,7 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       // ignore
     }
-    localStorage.removeItem('smartsugar_token');
+    localStorage.removeItem('caneadvisory_token');
     setToken(null);
     setUser(null);
   };

@@ -218,7 +218,7 @@ const IrrigationHistory = () => {
                 </tr>
               ) : (
                 filteredIrrigations.map((irr) => (
-                  <tr key={irr._id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={irr._id} className="hover:bg-slate-50 transition-colors">
                     <td className="p-3 font-bold text-slate-900">
                       {irr.plotId?.plotName || 'Plot'}
                     </td>

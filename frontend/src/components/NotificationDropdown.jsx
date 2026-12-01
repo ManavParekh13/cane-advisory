@@ -125,7 +125,7 @@ const NotificationDropdown = () => {
                 <div
                   key={alert._id}
                   className={`p-3.5 flex items-start gap-3 transition-colors ${
-                    alert.isRead ? 'bg-white hover:bg-slate-50' : 'bg-emerald-50/40 hover:bg-emerald-50/70'
+                    alert.isRead ? 'bg-white hover:bg-slate-50' : 'bg-emerald-50 hover:bg-emerald-50'
                   }`}
                 >
                   {getAlertIcon(alert.type)}

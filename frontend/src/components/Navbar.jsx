@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Sprout,
   Activity,
@@ -53,13 +53,13 @@ const Navbar = ({ onMobileMenuToggle }) => {
           </button>
 
           <Link to={user ? (isAdmin ? '/admin' : '/dashboard') : '/'} className="flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-agri-800 to-agri-500 flex items-center justify-center text-white shadow-md shadow-agri-800/20 group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-agri-500 to-cyan-400 flex items-center justify-center text-canvas shadow-md shadow-agri-800/20 group-hover:scale-105 transition-transform">
               <Sprout className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-poppins font-extrabold text-lg text-slate-900 tracking-tight">
-                  Smart<span className="text-agri-600">Sugar</span>
+                  Cane <span className="text-gradient">Advisory</span>
                 </span>
                 <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-agri-100 text-agri-800 hidden sm:inline-block">
                   AI Advisory
@@ -73,7 +73,7 @@ const Navbar = ({ onMobileMenuToggle }) => {
         </div>
 
         {/* Center: Live Simulated Sensor Status Pill */}
-        <div className="hidden md:flex items-center gap-2 bg-emerald-50/80 border border-emerald-200/80 rounded-full px-3.5 py-1 text-xs font-medium text-emerald-900">
+        <div className="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-full px-3.5 py-1 text-xs font-medium text-emerald-900">
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -82,7 +82,7 @@ const Navbar = ({ onMobileMenuToggle }) => {
           <button
             onClick={handleTriggerSimulation}
             disabled={simulating}
-            className="ml-1.5 p-1 rounded-full text-emerald-700 hover:text-emerald-900 hover:bg-emerald-200/50 transition-colors"
+            className="ml-1.5 p-1 rounded-full text-emerald-700 hover:text-emerald-900 hover:bg-emerald-200 transition-colors"
             title="Pulse new sensor readings"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${simulating ? 'animate-spin' : ''}`} />
@@ -123,6 +123,25 @@ const Navbar = ({ onMobileMenuToggle }) => {
             </>
           ) : (
             <div className="flex items-center gap-2">
+              <nav aria-label="Public" className="hidden md:flex items-center gap-1 mr-2">
+                {[
+                  ['/how-it-works', 'How it works'],
+                  ['/news', 'Live News'],
+                  ['/help', 'Help']
+                ].map(([to, label]) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    className={({ isActive }) =>
+                      `text-xs font-semibold px-3 py-2 rounded-xl transition-colors ${
+                        isActive ? 'text-agri-500 bg-agri-100' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      }`
+                    }
+                  >
+                    {label}
+                  </NavLink>
+                ))}
+              </nav>
               <Link
                 to="/login"
                 className="text-xs font-semibold px-4 py-2 rounded-xl text-slate-700 hover:text-agri-800 hover:bg-slate-100 transition-colors"

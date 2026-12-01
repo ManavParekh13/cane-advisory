@@ -102,7 +102,7 @@ const FarmMapPage = () => {
               </div>
 
               {/* Moisture Gauge Box */}
-              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
                   <span className="flex items-center gap-1 text-agri-900">
                     <Droplets className="w-4 h-4 text-blue-500" /> Soil Moisture Level
@@ -111,7 +111,7 @@ const FarmMapPage = () => {
                     {selectedPlot.latestSensors?.soilMoisture || 34}%
                   </span>
                 </div>
-                <div className="w-full bg-emerald-200/60 rounded-full h-2.5 overflow-hidden">
+                <div className="w-full bg-emerald-200 rounded-full h-2.5 overflow-hidden">
                   <div
                     className="h-2.5 bg-agri-600 rounded-full transition-all duration-500"
                     style={{ width: `${Math.min(100, Math.max(5, selectedPlot.latestSensors?.soilMoisture || 34))}%` }}

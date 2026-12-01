@@ -27,7 +27,7 @@ describe('protected routes', () => {
   });
 
   it('clears a stale token and redirects to /login when the server rejects it', async () => {
-    localStorage.setItem('smartsugar_token', 'expired-token');
+    localStorage.setItem('caneadvisory_token', 'expired-token');
     api.get.mockRejectedValueOnce({ message: 'Request failed with status code 401', response: { status: 401 } });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -35,7 +35,7 @@ describe('protected routes', () => {
 
     expect(await screen.findByRole('button', { name: /sign in/i })).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith('/auth/me');
-    await waitFor(() => expect(localStorage.getItem('smartsugar_token')).toBeNull());
+    await waitFor(() => expect(localStorage.getItem('caneadvisory_token')).toBeNull());
     expect(window.location.pathname).toBe('/login');
   });
 });

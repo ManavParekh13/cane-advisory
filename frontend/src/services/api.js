@@ -10,7 +10,7 @@ const api = axios.create({
 // Intercept requests and attach Bearer token if available
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('smartsugar_token');
+    const token = localStorage.getItem('caneadvisory_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -25,7 +25,7 @@ api.interceptors.response.use(
   (error) => {
     if (error.response && error.response.status === 401) {
       // If unauthorized and not on login page, can clear token
-      // localStorage.removeItem('smartsugar_token');
+      // localStorage.removeItem('caneadvisory_token');
     }
     return Promise.reject(error);
   }

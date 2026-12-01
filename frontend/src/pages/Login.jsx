@@ -56,7 +56,7 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7FAF5] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-transparent flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Brand */}
         <div className="text-center mb-8">
@@ -66,7 +66,7 @@ const Login = () => {
             </div>
           </Link>
           <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-            Welcome to SmartSugar
+            Welcome to Cane Advisory
           </h2>
           <p className="text-xs text-slate-500 mt-1">
             Sign in to access your farm telemetry & AI irrigation advisory
@@ -76,7 +76,7 @@ const Login = () => {
         {/* Quick Demo Login Bar */}
         <div className="mb-4 p-3 rounded-2xl bg-white border border-emerald-200 shadow-sm">
           <p className="text-[11px] font-bold text-agri-900 uppercase tracking-wider text-center mb-2">
-            🚀 1-Click Demo Accounts (College Grading)
+            Try a demo account
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button

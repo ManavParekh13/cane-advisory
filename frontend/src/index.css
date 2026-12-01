@@ -2,12 +2,110 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Cane Advisory dark glass theme (from the DIM Lab design). Colour remapping for the
+   existing Tailwind classes lives in tailwind.config.js. */
+
 @layer base {
-  body {
-    background-color: #F7FAF5;
-    color: #172117;
-    font-family: 'Poppins', sans-serif;
+  :root {
+    color-scheme: dark;
+    --neon: #00ff88;
+    --neon-dark: #00cc6a;
+    --cyan: #00d2ff;
+    --violet: #9d4edd;
+    --canvas: #0a0f16;
+    --glass-bg: rgba(15, 23, 42, 0.55);
+    --glass-border: rgba(255, 255, 255, 0.08);
   }
+
+  body {
+    background-color: var(--canvas);
+    background-image:
+      radial-gradient(circle at 15% 50%, rgba(0, 255, 136, 0.08), transparent 25%),
+      radial-gradient(circle at 85% 30%, rgba(0, 210, 255, 0.08), transparent 25%);
+    background-attachment: fixed;
+    color: #f0f4f8;
+    font-family: 'Outfit', system-ui, sans-serif;
+  }
+
+  h1, h2, h3, h4 {
+    color: #ffffff;
+  }
+
+  input, select, textarea {
+    color: #f8fafc;
+  }
+
+  input::placeholder, textarea::placeholder {
+    color: #64748b;
+  }
+
+  option {
+    background: var(--canvas);
+    color: #ffffff;
+  }
+
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--neon);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    background: var(--glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    border-radius: 1rem;
+  }
+
+  .text-gradient {
+    background: linear-gradient(90deg, var(--neon), var(--cyan));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .btn-neon {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all;
+    background: linear-gradient(135deg, var(--neon) 0%, var(--neon-dark) 100%);
+    color: var(--canvas);
+    box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
+  }
+  .btn-neon:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 255, 136, 0.4);
+  }
+  .btn-neon:disabled {
+    opacity: 0.6;
+    transform: none;
+  }
+
+  .btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all;
+    border: 1px solid var(--neon);
+    color: var(--neon);
+  }
+  .btn-outline:hover {
+    background: rgba(0, 255, 136, 0.1);
+    transform: translateY(-2px);
+  }
+}
+
+/* Every bg-white card is a glass panel on the dark canvas. */
+.bg-white {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Solid neon buttons need dark text for contrast (WCAG AA). */
+.bg-agri-800.text-white,
+.bg-agri-700.text-white,
+.bg-agri-600.text-white,
+.bg-emerald-500.text-white,
+.bg-emerald-600.text-white {
+  color: var(--canvas);
 }
 
 /* Custom Scrollbars */
@@ -15,59 +113,92 @@
   width: 6px;
   height: 6px;
 }
-
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #0d131c;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #334155;
   border-radius: 9999px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #475569;
 }
 
-/* Glassmorphism & Cards */
+/* Legacy helpers still used by some pages, restyled for the dark theme. */
 .glass-card {
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--glass-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  border: 1px solid var(--glass-border);
 }
 
 .agri-gradient {
-  background: linear-gradient(135deg, #166534 0%, #15803d 50%, #22c55e 100%);
+  background:
+    radial-gradient(circle at 85% 20%, rgba(0, 210, 255, 0.18), transparent 45%),
+    linear-gradient(135deg, #062b1d 0%, #0b3d2a 45%, #0f172a 100%);
+  border: 1px solid rgba(0, 255, 136, 0.18);
 }
 
 .agri-card-hover {
   transition: all 0.25s ease-in-out;
 }
-
 .agri-card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px -5px rgba(22, 101, 52, 0.1), 0 8px 10px -6px rgba(22, 101, 52, 0.05);
+  transform: translateY(-3px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  border-color: rgba(255, 255, 255, 0.15);
 }
 
-/* Pulse Glows */
 @keyframes pulseGlow {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6);
+    box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.6);
   }
   50% {
-    box-shadow: 0 0 0 8px rgba(34, 197, 94, 0);
+    box-shadow: 0 0 0 8px rgba(0, 255, 136, 0);
   }
 }
-
 .pulse-live {
   animation: pulseGlow 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
 }
 
-/* Leaflet Map Fixes */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-live, .animate-fade-in { animation: none; }
+  .btn-neon:hover, .btn-outline:hover, .agri-card-hover:hover { transform: none; }
+}
+
+/* Leaflet: OpenStreetMap tiles darkened with a filter (no tile API key needed) */
+.map-tiles-dark {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.6);
+}
 .leaflet-container {
   width: 100%;
   height: 100%;
   border-radius: 0.75rem;
   z-index: 10;
+  background: #0d131c;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #111827;
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.leaflet-control-attribution {
+  background: rgba(10, 15, 22, 0.75) !important;
+  color: #94a3b8 !important;
+}
+.leaflet-control-attribution a {
+  color: var(--neon) !important;
+}
+.leaflet-bar a {
+  background: #111827;
+  color: #e2e8f0;
+  border-color: rgba(255, 255, 255, 0.1);
 }

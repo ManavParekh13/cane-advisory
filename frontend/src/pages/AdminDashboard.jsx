@@ -283,7 +283,7 @@ const AdminDashboard = () => {
             </thead>
             <tbody className="divide-y divide-slate-50">
               {users.map((u) => (
-                <tr key={u._id} className="hover:bg-slate-50/70 transition-colors">
+                <tr key={u._id} className="hover:bg-slate-50 transition-colors">
                   <td className="p-3 font-bold text-slate-900">{u.name}</td>
                   <td className="p-3">{u.email}</td>
                   <td className="p-3">{u.phone || 'N/A'}</td>

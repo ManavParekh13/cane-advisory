@@ -43,7 +43,7 @@ describe('Login', () => {
 
     expect(api.post).toHaveBeenCalledWith('/auth/login', { email: 'asha@example.com', password: 'secret123' });
     expect(await screen.findByText('Farmer dashboard')).toBeInTheDocument();
-    expect(localStorage.getItem('smartsugar_token')).toBe('tok-123');
+    expect(localStorage.getItem('caneadvisory_token')).toBe('tok-123');
   });
 
   it('sends admins to the admin dashboard', async () => {
@@ -65,6 +65,6 @@ describe('Login', () => {
 
     expect(await screen.findByText('Invalid email or password')).toBeInTheDocument();
     expect(screen.queryByText('Farmer dashboard')).not.toBeInTheDocument();
-    expect(localStorage.getItem('smartsugar_token')).toBeNull();
+    expect(localStorage.getItem('caneadvisory_token')).toBeNull();
   });
 });

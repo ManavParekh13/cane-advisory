@@ -10,7 +10,9 @@ import {
   CalendarCheck,
   ShieldAlert,
   HelpCircle,
-  Wheat
+  Wheat,
+  BarChart3,
+  Newspaper
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -25,6 +27,8 @@ const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
     { name: 'Weather & Crop', path: '/weather', icon: CloudSun },
     { name: 'AI Assistant', path: '/assistant', icon: Bot, badge: 'Chat' },
     { name: 'Irrigation Logs', path: '/irrigation', icon: CalendarCheck },
+    { name: 'Analytics', path: '/analytics', icon: BarChart3 },
+    { name: 'Live News', path: '/news', icon: Newspaper, badge: 'Live' },
   ];
 
   const adminNavItems = [
@@ -33,6 +37,8 @@ const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
     { name: 'Farm Geospatial Map', path: '/map', icon: MapPin },
     { name: 'AI Recommendations', path: '/advisory', icon: Sparkles },
     { name: 'Irrigation Logs', path: '/irrigation', icon: CalendarCheck },
+    { name: 'Analytics', path: '/analytics', icon: BarChart3 },
+    { name: 'Live News', path: '/news', icon: Newspaper, badge: 'Live' },
   ];
 
   const navItems = isAdmin ? adminNavItems : farmerNavItems;
@@ -58,7 +64,7 @@ const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
           <div className="lg:hidden flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <Wheat className="w-5 h-5 text-agri-600" />
-              <span className="font-bold text-slate-800 text-sm">SmartSugar Navigation</span>
+              <span className="font-bold text-slate-800 text-sm">Cane Advisory</span>
             </div>
             <button onClick={onCloseMobile} className="p-1 text-slate-400 hover:text-slate-600">
               ✕
@@ -107,7 +113,7 @@ const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
         </div>
 
         {/* Bottom Sugarcane Info Card */}
-        <div className="rounded-2xl bg-gradient-to-br from-agri-50 to-emerald-100/50 p-3.5 border border-agri-200/50">
+        <div className="rounded-2xl bg-gradient-to-br from-agri-50 to-emerald-100 p-3.5 border border-agri-200">
           <div className="flex items-center gap-2 text-agri-900 font-semibold text-xs mb-1">
             <Wheat className="w-4 h-4 text-agri-700" />
             <span>Sugarcane Growth Tip</span>

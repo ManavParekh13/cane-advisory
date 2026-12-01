@@ -65,7 +65,7 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7FAF5] flex items-center justify-center p-4 py-8">
+    <div className="min-h-screen bg-transparent flex items-center justify-center p-4 py-8">
       <div className="w-full max-w-lg">
         {/* Brand */}
         <div className="text-center mb-6">
