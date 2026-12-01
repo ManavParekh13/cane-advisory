@@ -17,6 +17,11 @@ const Weather = lazy(() => import('./pages/Weather'));
 const Assistant = lazy(() => import('./pages/Assistant'));
 const IrrigationHistory = lazy(() => import('./pages/IrrigationHistory'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const News = lazy(() => import('./pages/News'));
+const HowItWorks = lazy(() => import('./pages/HowItWorks'));
+const Help = lazy(() => import('./pages/Help'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 const PageLoader = () => (
   <div className="min-h-[50vh] flex items-center justify-center" role="status" aria-label="Loading page">
@@ -30,10 +35,10 @@ const ProtectedRoute = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7FAF5]">
+      <div className="min-h-screen flex items-center justify-center bg-transparent">
         <div className="text-center space-y-3">
           <div className="w-10 h-10 border-4 border-agri-800 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Loading SmartSugar...</p>
+          <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Loading Cane Advisory...</p>
         </div>
       </div>
     );
@@ -52,7 +57,7 @@ const AdminRoute = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7FAF5]">
+      <div className="min-h-screen flex items-center justify-center bg-transparent">
         <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -75,7 +80,7 @@ const Layout = ({ children }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7FAF5]">
+    <div className="min-h-screen flex flex-col bg-transparent">
       <Navbar onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)} />
 
       <div className="flex-1 flex">
@@ -104,6 +109,17 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/news" element={<News />} />
+            <Route path="/how-it-works" element={<HowItWorks />} />
+            <Route path="/help" element={<Help />} />
+            <Route
+              path="/analytics"
+              element={
+                <ProtectedRoute>
+                  <Analytics />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Farmer Protected Routes */}
             <Route
@@ -174,7 +190,7 @@ function App() {
             />
 
             {/* Fallback */}
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
         </Layout>

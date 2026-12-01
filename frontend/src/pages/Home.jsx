@@ -1,260 +1,195 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Sprout,
-  Droplets,
-  Sparkles,
-  Activity,
-  CloudSun,
-  Bot,
-  Layers,
-  ArrowRight,
-  ShieldCheck,
-  TrendingUp,
-  Cpu,
-  CheckCircle2,
-  Globe2
-} from 'lucide-react';
+import { Sparkles, Droplets, Newspaper, Map, BarChart3, Languages, ChevronDown, ArrowRight, Cpu, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import SiteFooter from '../components/SiteFooter';
+
+const FEATURES = [
+  {
+    icon: Droplets,
+    title: 'Plot-level irrigation engine',
+    text: 'Soil moisture, crop stage, soil type and the rain forecast decide when to irrigate, for how many hours and how many litres.'
+  },
+  {
+    icon: Sparkles,
+    title: 'Gemini advisory in your language',
+    text: 'Google Gemini rewrites each decision as a two-sentence advisory in English, Hindi, Marathi or Kannada. If it is unavailable, built-in templates take over.'
+  },
+  {
+    icon: Newspaper,
+    title: 'Live agriculture news',
+    text: 'Real headlines on sugarcane, irrigation, monsoon and mill prices, refreshed every 30 minutes with links to the original publishers.'
+  },
+  {
+    icon: Map,
+    title: 'Farm map, alerts and logs',
+    text: 'Every plot on a map, alerts when water stress rises, and a log of scheduled and completed irrigations.'
+  },
+  {
+    icon: BarChart3,
+    title: 'Analytics from your own data',
+    text: 'Water recommended against water applied, how often advice is accepted, and a 14-day moisture trend, computed from your records.'
+  },
+  {
+    icon: Languages,
+    title: 'Assistant chat',
+    text: 'Ask questions about your plots in four languages. Answers are grounded in your latest sensor readings and the forecast.'
+  }
+];
+
+const FACTS = [
+  { value: '4', label: 'languages: English, हिंदी, मराठी, ಕನ್ನಡ' },
+  { value: '4', label: 'crop stages modelled, germination to maturation' },
+  { value: '30 min', label: 'news refresh from real publishers' },
+  { value: '100+', label: 'automated tests run on every push' }
+];
+
+const FAQ = [
+  {
+    q: 'How does Cane Advisory decide when to irrigate?',
+    a: 'An agronomic engine compares the latest root-zone soil moisture with targets for the crop stage and soil type, then checks the rain forecast. If heavy rain is likely it postpones irrigation; otherwise it calculates the pump hours and litres for the plot area.'
+  },
+  {
+    q: 'What does Gemini do, and can it get the numbers wrong?',
+    a: 'Gemini only explains the decision in plain language. The engine sets every number, and an advisory that leaves out the engine’s irrigation hours is rejected and replaced with the built-in template. Only crop values are sent to Gemini, never your name or plot names.'
+  },
+  {
+    q: 'Are the sensor readings real?',
+    a: 'Not yet. This deployment uses simulated soil-moisture and weather readings and seeded demo farms, so you can try every feature. The engine, advisories, alerts, news and analytics all run on that data exactly as they would on real sensors.'
+  },
+  {
+    q: 'Which languages are supported?',
+    a: 'English, Hindi, Marathi and Kannada for advisories and the assistant. You can set a preferred language when you register and change it per advisory.'
+  }
+];
 
 const Home = () => {
-  const { user, isFarmer, isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
+  const [open, setOpen] = useState(0);
+  const appHome = isAdmin ? '/admin' : '/dashboard';
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7FAF5]">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden pt-12 pb-20 lg:pt-20 lg:pb-32 px-4 sm:px-6">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(45%_50%_at_50%_20%,rgba(34,197,94,0.15),rgba(255,255,255,0))]"></div>
-        <div className="max-w-6xl mx-auto text-center">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-100/80 border border-emerald-300 text-agri-900 text-xs font-bold mb-6 shadow-sm">
-            <Sparkles className="w-4 h-4 text-agri-600" />
-            <span>Next-Gen Agricultural Decision Support System</span>
-          </div>
-
-          {/* Heading */}
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-slate-900 tracking-tight leading-[1.1] mb-6">
-            Smarter Irrigation. <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-agri-800 via-agri-600 to-limeGreen">
-              Healthier Sugarcane.
-            </span> <br />
-            Better Yields.
+    <div className="min-h-screen flex flex-col">
+      {/* Hero */}
+      <section className="px-4 sm:px-6 pt-16 pb-20 lg:pt-24 lg:pb-28 text-center animate-fade-in">
+        <div className="max-w-4xl mx-auto">
+          <span className="inline-flex items-center gap-2 rounded-full border border-agri-200 bg-agri-100 px-4 py-1.5 text-xs font-semibold text-agri-300 mb-6">
+            <Sparkles className="w-3.5 h-3.5" /> Irrigation engine + Gemini advisory
+          </span>
+          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-[1.1] mb-6">
+            <span className="text-gradient">AI-driven sugarcane irrigation</span>
+            <br />
+            <span className="text-white">advice in your language</span>
           </h1>
-
-          <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-600 font-normal leading-relaxed mb-8">
-            SmartSugar integrates real-time soil moisture sensors, weather forecasts, sugarcane growth stages, and AI algorithms to recommend plot-specific irrigation schedules — saving water while maximizing sucrose yield.
+          <p className="text-base sm:text-lg text-slate-500 max-w-2xl mx-auto mb-10">
+            Cane Advisory tells each plot when to irrigate and how much water to give, then explains it in English,
+            Hindi, Marathi or Kannada.
           </p>
-
-          {/* CTA Buttons */}
-          <div className="flex flex-wrap items-center justify-center gap-4">
+          <div className="flex flex-wrap justify-center gap-3">
             {user ? (
-              <Link
-                to={isAdmin ? '/admin' : '/dashboard'}
-                className="px-8 py-3.5 rounded-2xl bg-agri-800 hover:bg-agri-700 text-white font-bold text-sm shadow-lg shadow-agri-800/30 flex items-center gap-2 transition-all hover:scale-105"
-              >
-                Go to {isAdmin ? 'Admin Portal' : 'Farmer Dashboard'}
-                <ArrowRight className="w-4 h-4" />
+              <Link to={appHome} className="btn-neon">
+                Open your dashboard <ArrowRight className="w-4 h-4" />
               </Link>
             ) : (
               <>
-                <Link
-                  to="/login"
-                  className="px-8 py-3.5 rounded-2xl bg-agri-800 hover:bg-agri-700 text-white font-bold text-sm shadow-lg shadow-agri-800/30 flex items-center gap-2 transition-all hover:scale-105"
-                >
-                  Explore Demo Platform
-                  <ArrowRight className="w-4 h-4" />
+                <Link to="/register" className="btn-neon">
+                  Get started free <ArrowRight className="w-4 h-4" />
                 </Link>
-                <Link
-                  to="/register"
-                  className="px-8 py-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm border border-slate-200 shadow-sm transition-all hover:scale-105"
-                >
-                  Create Account
+                <Link to="/login" className="btn-outline">
+                  Try the demo account
                 </Link>
               </>
             )}
-          </div>
-
-          {/* Trust Metrics Pill Bar */}
-          <div className="mt-14 max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4 p-4 rounded-3xl bg-white/80 backdrop-blur-md border border-slate-200/80 shadow-md">
-            <div className="p-3 text-center">
-              <p className="text-2xl sm:text-3xl font-extrabold text-agri-800">25–30%</p>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">Water Savings</p>
-            </div>
-            <div className="p-3 text-center border-l border-slate-100">
-              <p className="text-2xl sm:text-3xl font-extrabold text-agri-800">15–18%</p>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">Yield Improvement</p>
-            </div>
-            <div className="p-3 text-center border-l border-slate-100">
-              <p className="text-2xl sm:text-3xl font-extrabold text-agri-800">4 Languages</p>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">EN, HI, MR, KN</p>
-            </div>
-            <div className="p-3 text-center border-l border-slate-100">
-              <p className="text-2xl sm:text-3xl font-extrabold text-agri-800">100%</p>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">Zero Guesswork</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* The Problem & Solution Section */}
-      <section className="py-16 bg-white border-y border-slate-100 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">
-              Why Traditional Sugarcane Irrigation Needs AI
-            </h2>
-            <p className="text-sm text-slate-600 mt-2">
-              Sugarcane is a high-water-demand crop consuming 1,500 to 2,500 mm annually. Over-irrigation causes root rotting and nutrient leaching, while under-irrigation stunts cane elongation.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* The Challenge */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-rose-50/50 border border-rose-100 space-y-4">
-              <div className="flex items-center gap-2.5 text-rose-700 font-bold text-base">
-                <span className="p-2 rounded-xl bg-rose-100">❌</span>
-                <h3>Conventional Farming Dilemma</h3>
-              </div>
-              <ul className="space-y-3 text-xs sm:text-sm text-slate-700">
-                <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold">•</span>
-                  <span>Fixed timetable watering regardless of real soil moisture depletion</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold">•</span>
-                  <span>Sudden unexpected rainfall shortly after heavy pumping wastes energy & water</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold">•</span>
-                  <span>Crop stage variation ignored (Tillering vs Grand Growth have 2x water delta)</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* The SmartSugar Solution */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-emerald-50/50 border border-emerald-100 space-y-4">
-              <div className="flex items-center gap-2.5 text-agri-800 font-bold text-base">
-                <span className="p-2 rounded-xl bg-emerald-100">✅</span>
-                <h3>The SmartSugar AI Solution</h3>
-              </div>
-              <ul className="space-y-3 text-xs sm:text-sm text-slate-700">
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-agri-600 shrink-0 mt-0.5" />
-                  <span>Real-time IoT telemetry measures root-zone moisture & temperature continuously</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-agri-600 shrink-0 mt-0.5" />
-                  <span>Automated rainfall forecast compensation delays irrigation when rain is imminent</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-agri-600 shrink-0 mt-0.5" />
-                  <span>Exact duration & liter requirements calculated for every individual plot</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works Architecture */}
-      <section className="py-16 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto">
-          <div className="text-center max-w-2xl mx-auto mb-12">
-            <span className="text-xs uppercase font-bold tracking-wider text-agri-700 bg-agri-100 px-3 py-1 rounded-full">
-              End-to-End Workflow
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-3">
-              How SmartSugar Operates
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm relative">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-agri-800 flex items-center justify-center font-bold text-base mb-4">
-                1
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm mb-1">IoT Telemetry</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Sensors measure soil moisture %, soil temp, air temperature, and relative humidity.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm relative">
-              <div className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center font-bold text-base mb-4">
-                2
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm mb-1">Weather & Crop Sync</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                7-day precipitation forecasts and sugarcane stage coefficients (Kc) are ingested.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm relative">
-              <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-base mb-4">
-                3
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm mb-1">AI Recommendation</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Agronomic algorithm calculates water deficit, pump duration, and stress probabilities.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm relative">
-              <div className="w-10 h-10 rounded-2xl bg-indigo-100 text-indigo-800 flex items-center justify-center font-bold text-base mb-4">
-                4
-              </div>
-              <h4 className="font-bold text-slate-900 text-sm mb-1">Farmer Action</h4>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Farmer reviews transparent rationale, accepts schedule, and logs irrigation history.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Multilingual AI Farmer Assistant Feature Highlight */}
-      <section className="py-16 bg-gradient-to-br from-agri-900 via-agri-800 to-darkGreen text-white px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="max-w-xl space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-limeGreen text-xs font-bold">
-              <Bot className="w-4 h-4" />
-              <span>Multilingual Conversational AI</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-              Ask questions in your native language.
-            </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              SmartSugar AI Assistant understands local agricultural terminology in <strong>English, Hindi, Marathi, and Kannada</strong>. It cross-references your current plot telemetry to give immediate, actionable advice.
-            </p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <span className="px-3 py-1 rounded-xl bg-white/10 text-xs font-semibold">"Should I irrigate today?"</span>
-              <span className="px-3 py-1 rounded-xl bg-white/10 text-xs font-semibold">"आज पाणी देण्याची गरज आहे का?"</span>
-              <span className="px-3 py-1 rounded-xl bg-white/10 text-xs font-semibold">"क्या आज सिंचाई करनी चाहिए?"</span>
-              <span className="px-3 py-1 rounded-xl bg-white/10 text-xs font-semibold">"ಇಂದು ನೀರಾವರಿ ಮಾಡಬೇಕೆ?"</span>
-            </div>
-          </div>
-
-          <div className="w-full md:w-auto">
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-limeGreen text-darkGreen font-extrabold text-sm shadow-lg hover:bg-lime-400 transition-all hover:scale-105"
-            >
-              <Sparkles className="w-4 h-4" /> Try Assistant Demo
+            <Link to="/news" className="btn-outline">
+              Live news
             </Link>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="mt-auto py-8 bg-white border-t border-slate-200 px-4 sm:px-6">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <Sprout className="w-4 h-4 text-agri-600" />
-            <strong className="text-slate-800">SmartSugar AI</strong> — College Mini Project (AgriTech AI)
-          </div>
-          <p>© 2026 SmartSugar Decision Support Platform. Demo & Academic Edition.</p>
+      {/* Facts */}
+      <section className="px-4 sm:px-6 pb-16">
+        <div className="max-w-6xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {FACTS.map((f) => (
+            <div key={f.label} className="glass-panel p-5 text-center">
+              <p className="text-3xl font-bold text-gradient">{f.value}</p>
+              <p className="text-xs text-slate-500 mt-1">{f.label}</p>
+            </div>
+          ))}
         </div>
-      </footer>
+      </section>
+
+      {/* Features */}
+      <section className="px-4 sm:px-6 pb-20" aria-labelledby="features-heading">
+        <div className="max-w-6xl mx-auto">
+          <h2 id="features-heading" className="text-2xl sm:text-3xl font-semibold text-center mb-10">
+            Everything a plot needs, in one place
+          </h2>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="glass-panel p-6 agri-card-hover">
+                <div className="w-11 h-11 rounded-xl bg-agri-100 border border-agri-200 flex items-center justify-center text-agri-500 mb-4">
+                  <Icon className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-semibold mb-2">{title}</h3>
+                <p className="text-sm text-slate-500 leading-relaxed">{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How it works teaser */}
+      <section className="px-4 sm:px-6 pb-20">
+        <div className="max-w-6xl mx-auto glass-panel p-8 sm:p-10 grid lg:grid-cols-[1fr_auto] gap-8 items-center">
+          <div>
+            <h2 className="text-2xl font-semibold mb-3">Numbers from the engine, words from Gemini</h2>
+            <p className="text-sm text-slate-500 max-w-2xl">
+              Sensors and the forecast feed a tested agronomic engine. The engine decides; Gemini only writes the
+              explanation a farmer reads on their phone. That keeps the advice consistent and checkable.
+            </p>
+            <div className="flex flex-wrap gap-4 mt-5 text-xs text-slate-600">
+              <span className="inline-flex items-center gap-1.5"><Cpu className="w-4 h-4 text-cyan-400" /> Deterministic, unit-tested rules</span>
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-agri-500" /> No personal data sent to the AI</span>
+            </div>
+          </div>
+          <Link to="/how-it-works" className="btn-outline justify-self-start">
+            See how it works <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="px-4 sm:px-6 pb-20" aria-labelledby="faq-heading">
+        <div className="max-w-3xl mx-auto">
+          <h2 id="faq-heading" className="text-2xl sm:text-3xl font-semibold text-center mb-8">
+            Frequently asked questions
+          </h2>
+          <div className="space-y-3">
+            {FAQ.map((item, i) => (
+              <div key={item.q} className="glass-panel">
+                <button
+                  type="button"
+                  className="w-full flex items-center justify-between gap-4 p-5 text-left font-medium text-white"
+                  aria-expanded={open === i}
+                  aria-controls={`faq-${i}`}
+                  onClick={() => setOpen(open === i ? -1 : i)}
+                >
+                  {item.q}
+                  <ChevronDown className={`w-5 h-5 shrink-0 text-agri-500 transition-transform ${open === i ? 'rotate-180' : ''}`} />
+                </button>
+                {open === i && (
+                  <p id={`faq-${i}`} className="px-5 pb-5 text-sm text-slate-500 leading-relaxed">
+                    {item.a}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <SiteFooter />
     </div>
   );
 };
