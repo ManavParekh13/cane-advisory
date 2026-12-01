@@ -138,7 +138,7 @@ const RecommendationCard = ({ recommendation, onStatusChange, onModify }) => {
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Advisory · {LANGUAGE_NAMES[recommendation.advisoryLanguage] || 'English'}
             </span>
-            <AdvisorySourceBadge source={recommendation.advisorySource} />
+            <AdvisorySourceBadge source={recommendation.advisorySource} reason={recommendation.advisoryFallbackReason} />
           </div>
           <p className="text-sm text-slate-800 leading-relaxed" lang={recommendation.advisoryLanguage || 'en'}>
             {recommendation.advisoryText}

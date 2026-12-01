@@ -76,6 +76,11 @@ const recommendationSchema = new mongoose.Schema(
       enum: ['gemini', 'rule-based'],
       default: 'rule-based'
     },
+    // Why Gemini was not used (e.g. 'timeout', 'api-error-429'); null for Gemini text.
+    advisoryFallbackReason: {
+      type: String,
+      default: null
+    },
     status: {
       type: String,
       enum: ['Pending', 'Accepted', 'Rejected', 'Completed'],

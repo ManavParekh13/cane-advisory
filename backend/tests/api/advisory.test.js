@@ -46,6 +46,7 @@ test('without a Gemini key, recommendations carry a rule-based advisory in Engli
   assert.equal(res.status, 201);
   const rec = res.body.data;
   assert.equal(rec.advisorySource, 'rule-based');
+  assert.equal(rec.advisoryFallbackReason, 'not-configured');
   assert.equal(rec.advisoryLanguage, 'en');
   assert.ok(rec.advisoryText.includes(String(rec.duration)));
 });
@@ -102,6 +103,7 @@ test('assistant chat answers with the keyword assistant when Gemini is not confi
     .send({ message: 'Should I irrigate today?', language: 'en' });
   assert.equal(res.status, 200);
   assert.equal(res.body.data.source, 'rule-based');
+  assert.equal(res.body.data.fallbackReason, 'not-configured');
   assert.ok(res.body.data.response.length > 0);
 });
 

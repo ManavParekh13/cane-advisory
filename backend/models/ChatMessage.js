@@ -33,6 +33,10 @@ const chatMessageSchema = new mongoose.Schema(
       enum: ['gemini', 'rule-based'],
       default: 'rule-based'
     },
+    fallbackReason: {
+      type: String,
+      default: null
+    },
     timestamp: {
       type: Date,
       default: Date.now

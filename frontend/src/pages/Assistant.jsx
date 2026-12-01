@@ -195,7 +195,7 @@ const Assistant = () => {
                 {msg.response}
                 {msg.source && (
                   <div className="mt-2">
-                    <AdvisorySourceBadge source={msg.source} />
+                    <AdvisorySourceBadge source={msg.source} reason={msg.fallbackReason} />
                   </div>
                 )}
               </div>

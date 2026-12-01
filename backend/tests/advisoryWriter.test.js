@@ -50,6 +50,7 @@ test('without GEMINI_API_KEY the rule-based advisory is used and matches the eng
   const r = rec(18);
   const out = await writer.writeIrrigationAdvisory(r, plot, 'en');
   assert.equal(out.source, 'rule-based');
+  assert.equal(out.fallbackReason, 'not-configured');
   assert.equal(out.language, 'en');
   assert.ok(out.text.includes(String(r.duration)), 'mentions the engine hours');
   assert.ok(out.text.includes(r.waterRequirement.toLocaleString('en-IN')), 'mentions the engine litres');
@@ -83,6 +84,7 @@ test('with a key, Gemini text is used and labelled as such', async () => {
 
   const out = await writer.writeIrrigationAdvisory(r, plot, 'mr');
   assert.equal(out.source, 'gemini');
+  assert.equal(out.fallbackReason, null);
   assert.equal(out.language, 'mr');
   assert.equal(out.text, `Irrigate tomorrow for ${r.duration} hours. Your soil is drying out.`, 'markdown stripped');
   assert.equal(calls.length, 1);
@@ -112,18 +114,20 @@ test('Gemini text that drops the engine hours is rejected in favour of the rule-
   writer.setClientFactory(fakeClient(() => ({ text: 'Water your field soon for a few hours.' })).factory);
   const out = await writer.writeIrrigationAdvisory(rec(30), plot, 'en');
   assert.equal(out.source, 'rule-based');
+  assert.equal(out.fallbackReason, 'missing-engine-hours');
 });
 
 test('a Gemini error falls back to the rule-based advisory', async () => {
   process.env.GEMINI_API_KEY = 'test-key';
   writer.setClientFactory(fakeClient(() => {
-    throw new Error('429 RESOURCE_EXHAUSTED');
+    throw Object.assign(new Error('429 RESOURCE_EXHAUSTED'), { status: 429 });
   }).factory);
   const warn = console.warn;
   console.warn = () => {};
   try {
     const out = await writer.writeIrrigationAdvisory(rec(30), plot, 'kn');
     assert.equal(out.source, 'rule-based');
+    assert.equal(out.fallbackReason, 'api-error-429');
     assert.match(out.text, /[ಀ-೿]/);
   } finally {
     console.warn = warn;
@@ -135,10 +139,12 @@ test('an empty Gemini answer falls back to the rule-based advisory', async () =>
   writer.setClientFactory(fakeClient(() => ({ text: '   ' })).factory);
   const out = await writer.writeIrrigationAdvisory(rec(50), plot, 'en');
   assert.equal(out.source, 'rule-based');
+  assert.equal(out.fallbackReason, 'empty-response');
 });
 
-test('a hanging Gemini call times out and falls back', { timeout: 15000 }, async () => {
+test('a hanging Gemini call times out (GEMINI_TIMEOUT_MS) and falls back', { timeout: 15000 }, async () => {
   process.env.GEMINI_API_KEY = 'test-key';
+  process.env.GEMINI_TIMEOUT_MS = '300';
   writer.setClientFactory(fakeClient(() => new Promise(() => {})).factory);
   const warn = console.warn;
   console.warn = () => {};
@@ -146,13 +152,15 @@ test('a hanging Gemini call times out and falls back', { timeout: 15000 }, async
     const started = Date.now();
     const out = await writer.writeIrrigationAdvisory(rec(30), plot, 'en');
     assert.equal(out.source, 'rule-based');
-    assert.ok(Date.now() - started < 9000, 'gives up within the timeout');
+    assert.equal(out.fallbackReason, 'timeout');
+    assert.ok(Date.now() - started < 2000, 'gives up at the configured timeout');
   } finally {
     console.warn = warn;
+    delete process.env.GEMINI_TIMEOUT_MS;
   }
 });
 
 test('chat answers return null without a key so the caller can use the keyword assistant', async () => {
   const answer = await writer.writeChatAnswer({ message: 'When should I irrigate?', language: 'en', plot, latestMoisture: 30, weather: dry });
-  assert.equal(answer, null);
+  assert.deepEqual(answer, { text: null, reason: 'not-configured' });
 });

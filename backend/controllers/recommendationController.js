@@ -134,6 +134,7 @@ exports.generateRecommendation = async (req, res, next) => {
       advisoryText: advisory.text,
       advisoryLanguage: advisory.language,
       advisorySource: advisory.source,
+      advisoryFallbackReason: advisory.fallbackReason,
       status: 'Pending'
     });
 

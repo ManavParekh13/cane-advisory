@@ -48,9 +48,9 @@ exports.chatWithAssistant = async (req, res, next) => {
 
     // 4. Generate assistant response: Gemini when configured, else the keyword assistant
     const context = { message, language, user: req.user, plot: selectedPlot, latestMoisture, weather };
-    const geminiText = await writeChatAnswer(context);
-    const responseText = geminiText || (await getAssistantResponse(context));
-    const source = geminiText ? 'gemini' : 'rule-based';
+    const gemini = await writeChatAnswer(context);
+    const responseText = gemini.text || (await getAssistantResponse(context));
+    const source = gemini.text ? 'gemini' : 'rule-based';
 
     // 5. Store in Chat History
     const chat = await ChatMessage.create({
@@ -60,6 +60,7 @@ exports.chatWithAssistant = async (req, res, next) => {
       response: responseText,
       language,
       source,
+      fallbackReason: gemini.text ? null : gemini.reason,
       timestamp: new Date()
     });
 

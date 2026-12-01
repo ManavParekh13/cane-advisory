@@ -12,7 +12,8 @@ const { GoogleGenAI } = require('@google/genai');
 
 const LANGUAGES = { en: 'English', hi: 'Hindi', mr: 'Marathi', kn: 'Kannada' };
 const DEFAULT_MODEL = 'gemini-3.5-flash';
-const TIMEOUT_MS = 7000;
+const DEFAULT_TIMEOUT_MS = 12000;
+const timeoutMs = () => Number(process.env.GEMINI_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
 
 let clientFactory = (apiKey) => new GoogleGenAI({ apiKey });
 let cachedClient = null;
@@ -44,12 +45,24 @@ const cleanText = (text) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** Calls Gemini with a hard timeout. Returns cleaned text, or null on any failure. */
-const generate = async ({ prompt, systemInstruction, maxOutputTokens = 1024 }) => {
+/** Short, non-sensitive reason code for a failed Gemini call (never includes the key). */
+const reasonFor = (err) => {
+  if (err && err.isTimeout) return 'timeout';
+  const status = err && (err.status || err.code);
+  return Number.isInteger(status) ? `api-error-${status}` : 'api-error';
+};
+
+/**
+ * Calls Gemini with a hard timeout.
+ * Returns { text, reason }: text is null on failure and reason says why
+ * ('not-configured' | 'timeout' | 'api-error-<status>' | 'api-error' | 'empty-response').
+ */
+const generateDetailed = async ({ prompt, systemInstruction, maxOutputTokens = 1024 }) => {
   const client = getClient();
-  if (!client) return null;
+  if (!client) return { text: null, reason: 'not-configured' };
+  const ms = timeoutMs();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), ms);
   try {
     const response = await Promise.race([
       client.models.generateContent({
@@ -58,14 +71,17 @@ const generate = async ({ prompt, systemInstruction, maxOutputTokens = 1024 }) =
         config: { systemInstruction, maxOutputTokens, temperature: 0.4, abortSignal: controller.signal }
       }),
       new Promise((_, reject) =>
-        controller.signal.addEventListener('abort', () => reject(new Error(`Gemini timed out after ${TIMEOUT_MS} ms`)))
+        controller.signal.addEventListener('abort', () =>
+          reject(Object.assign(new Error(`Gemini timed out after ${ms} ms`), { isTimeout: true }))
+        )
       )
     ]);
     const text = cleanText(response && response.text);
-    return text || null;
+    return text ? { text, reason: null } : { text: null, reason: 'empty-response' };
   } catch (err) {
-    console.warn('[Gemini] falling back to rule-based text:', err.message);
-    return null;
+    const reason = reasonFor(err);
+    console.warn(`[Gemini] falling back to rule-based text (${reason}):`, String(err.message).slice(0, 300));
+    return { text: null, reason };
   } finally {
     clearTimeout(timer);
   }
@@ -166,16 +182,21 @@ const buildAdvisoryPrompt = (rec, plot, language) => {
 };
 
 /**
- * Returns { text, source: 'gemini' | 'rule-based', language }.
+ * Returns { text, source: 'gemini' | 'rule-based', language, fallbackReason }.
  * Gemini text is rejected (falls back) if it omits the irrigation hours, so a reworded
- * advisory can never silently contradict the engine.
+ * advisory can never silently contradict the engine. fallbackReason is null for Gemini text.
  */
 const writeIrrigationAdvisory = async (rec, plot, language = 'en') => {
   const lang = normalizeLanguage(language);
-  const text = await generate({ prompt: buildAdvisoryPrompt(rec, plot, lang), systemInstruction: ADVISORY_SYSTEM });
+  const { text, reason } = await generateDetailed({ prompt: buildAdvisoryPrompt(rec, plot, lang), systemInstruction: ADVISORY_SYSTEM });
   const mentionsHours = rec.duration > 0 ? Boolean(text && text.includes(String(rec.duration))) : true;
-  if (text && mentionsHours) return { text, source: 'gemini', language: lang };
-  return { text: ruleBasedAdvisory(rec, plot, lang), source: 'rule-based', language: lang };
+  if (text && mentionsHours) return { text, source: 'gemini', language: lang, fallbackReason: null };
+  return {
+    text: ruleBasedAdvisory(rec, plot, lang),
+    source: 'rule-based',
+    language: lang,
+    fallbackReason: text ? 'missing-engine-hours' : reason
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -202,8 +223,12 @@ const buildChatPrompt = ({ message, language, plot, latestMoisture, weather }) =
   ].join('\n');
 };
 
-/** Returns Gemini's answer, or null so the caller can use its rule-based assistant. */
-const writeChatAnswer = async (ctx) => generate({ prompt: buildChatPrompt(ctx), systemInstruction: CHAT_SYSTEM, maxOutputTokens: 1024 });
+/**
+ * Returns { text, reason }: Gemini's answer, or text null (with the reason) so the caller
+ * can use its rule-based assistant.
+ */
+const writeChatAnswer = async (ctx) =>
+  generateDetailed({ prompt: buildChatPrompt(ctx), systemInstruction: CHAT_SYSTEM, maxOutputTokens: 1024 });
 
 module.exports = {
   LANGUAGES,
