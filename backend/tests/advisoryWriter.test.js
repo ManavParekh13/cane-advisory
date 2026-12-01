@@ -333,3 +333,17 @@ test('chat answers in the wrong script are rejected', async () => {
     console.warn = warn;
   }
 });
+
+test('timing words match the engine: maintenance irrigation is in two days, not tomorrow', () => {
+  const maintenance = rec(40);
+  assert.equal(maintenance.recommendedDelayDays, 2);
+  assert.match(writer.ruleBasedAdvisory(maintenance, plot, 'en'), /in two days/);
+  assert.doesNotMatch(writer.ruleBasedAdvisory(maintenance, plot, 'en'), /tomorrow/);
+  assert.match(writer.ruleBasedAdvisory(maintenance, plot, 'hi'), /दो दिन बाद/);
+  assert.match(writer.ruleBasedAdvisory(maintenance, plot, 'mr'), /दोन दिवसांनी/);
+  assert.match(writer.ruleBasedAdvisory(maintenance, plot, 'kn'), /ಎರಡು ದಿನಗಳ ನಂತರ/);
+  const chat = writer.buildChatPrompt({ message: 'When?', language: 'en', plot, latestMoisture: 40, weather: dry, decision: maintenance });
+  assert.match(chat, /irrigate in 2 days at 06:30 AM/);
+  const tomorrow = writer.buildChatPrompt({ message: 'When?', language: 'en', plot, latestMoisture: 30, weather: dry, decision: rec(30) });
+  assert.match(tomorrow, /irrigate tomorrow at 06:00 AM/);
+});

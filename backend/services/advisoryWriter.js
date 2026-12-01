@@ -213,28 +213,28 @@ const TEMPLATES = {
   en: {
     irrigate_today: 'Irrigate today for about {hours} hours ({litres} litres), early morning or evening. Soil moisture is critically low at {moisture}% for the {stage} stage, and little rain is expected ({rain}%).',
     irrigate_tomorrow: 'Irrigate tomorrow at {time} for about {hours} hours ({litres} litres). Soil moisture is {moisture}%, below the comfortable range for the {stage} stage.',
-    maintenance: 'A light irrigation of about {hours} hours ({litres} litres) tomorrow at {time} will keep the crop comfortable. Soil moisture is {moisture}%, which is adequate for the {stage} stage.',
+    maintenance: 'A light irrigation of about {hours} hours ({litres} litres) in two days, at {time}, will keep the crop comfortable. Soil moisture is {moisture}%, which is adequate for the {stage} stage.',
     postpone_rain: 'Hold off on irrigation: rain is likely ({rain}%) and soil moisture ({moisture}%) can carry the crop until then. Pumping now would waste water and power and could waterlog the roots.',
     not_needed: 'No irrigation is needed right now. Soil moisture is {moisture}%, which is enough for the {stage} stage; check the sensors again in about two days.'
   },
   hi: {
     irrigate_today: 'आज सुबह या शाम लगभग {hours} घंटे ({litres} लीटर) सिंचाई करें। {stage} चरण के लिए मिट्टी की नमी बहुत कम ({moisture}%) है और बारिश की संभावना कम ({rain}%) है।',
     irrigate_tomorrow: 'कल {time} बजे लगभग {hours} घंटे ({litres} लीटर) सिंचाई करें। मिट्टी की नमी {moisture}% है, जो {stage} चरण के लिए कम है।',
-    maintenance: 'कल {time} बजे लगभग {hours} घंटे ({litres} लीटर) की हल्की सिंचाई करें। मिट्टी की नमी {moisture}% है, जो {stage} चरण के लिए पर्याप्त है।',
+    maintenance: 'दो दिन बाद {time} बजे लगभग {hours} घंटे ({litres} लीटर) की हल्की सिंचाई करें। मिट्टी की नमी {moisture}% है, जो {stage} चरण के लिए पर्याप्त है।',
     postpone_rain: 'अभी सिंचाई न करें: बारिश की संभावना {rain}% है और मिट्टी की नमी ({moisture}%) तब तक फसल के लिए पर्याप्त है। अभी पानी देने से पानी और बिजली बर्बाद होगी और जड़ों में पानी भर सकता है।',
     not_needed: 'अभी सिंचाई की जरूरत नहीं है। मिट्टी की नमी {moisture}% है, जो {stage} चरण के लिए पर्याप्त है; लगभग दो दिन बाद सेंसर फिर देखें।'
   },
   mr: {
     irrigate_today: 'आज सकाळी किंवा संध्याकाळी सुमारे {hours} तास ({litres} लिटर) पाणी द्या. {stage} टप्प्यासाठी मातीतील ओलावा खूप कमी ({moisture}%) आहे आणि पावसाची शक्यता कमी ({rain}%) आहे.',
     irrigate_tomorrow: 'उद्या {time} वाजता सुमारे {hours} तास ({litres} लिटर) पाणी द्या. मातीतील ओलावा {moisture}% आहे, जो {stage} टप्प्यासाठी कमी आहे.',
-    maintenance: 'उद्या {time} वाजता सुमारे {hours} तास ({litres} लिटर) हलके पाणी द्या. मातीतील ओलावा {moisture}% आहे, जो {stage} टप्प्यासाठी पुरेसा आहे.',
+    maintenance: 'दोन दिवसांनी {time} वाजता सुमारे {hours} तास ({litres} लिटर) हलके पाणी द्या. मातीतील ओलावा {moisture}% आहे, जो {stage} टप्प्यासाठी पुरेसा आहे.',
     postpone_rain: 'सध्या पाणी देऊ नका: पावसाची शक्यता {rain}% आहे आणि मातीतील ओलावा ({moisture}%) तोपर्यंत पुरेसा आहे. आत्ता पाणी दिल्यास पाणी व वीज वाया जाईल आणि मुळांभोवती पाणी साचू शकते.',
     not_needed: 'सध्या पाणी देण्याची गरज नाही. मातीतील ओलावा {moisture}% आहे, जो {stage} टप्प्यासाठी पुरेसा आहे; सुमारे दोन दिवसांनी सेन्सर पुन्हा तपासा.'
   },
   kn: {
     irrigate_today: 'ಇಂದು ಬೆಳಿಗ್ಗೆ ಅಥವಾ ಸಂಜೆ ಸುಮಾರು {hours} ಗಂಟೆ ({litres} ಲೀಟರ್) ನೀರು ಕೊಡಿ. {stage} ಹಂತಕ್ಕೆ ಮಣ್ಣಿನ ತೇವಾಂಶ ತುಂಬಾ ಕಡಿಮೆ ({moisture}%) ಇದೆ ಮತ್ತು ಮಳೆಯ ಸಾಧ್ಯತೆ ಕಡಿಮೆ ({rain}%).',
     irrigate_tomorrow: 'ನಾಳೆ {time} ಕ್ಕೆ ಸುಮಾರು {hours} ಗಂಟೆ ({litres} ಲೀಟರ್) ನೀರು ಕೊಡಿ. ಮಣ್ಣಿನ ತೇವಾಂಶ {moisture}% ಇದೆ, ಇದು {stage} ಹಂತಕ್ಕೆ ಕಡಿಮೆ.',
-    maintenance: 'ನಾಳೆ {time} ಕ್ಕೆ ಸುಮಾರು {hours} ಗಂಟೆ ({litres} ಲೀಟರ್) ಲಘು ನೀರಾವರಿ ಮಾಡಿ. ಮಣ್ಣಿನ ತೇವಾಂಶ {moisture}% ಇದೆ, ಇದು {stage} ಹಂತಕ್ಕೆ ಸಾಕು.',
+    maintenance: 'ಎರಡು ದಿನಗಳ ನಂತರ {time} ಕ್ಕೆ ಸುಮಾರು {hours} ಗಂಟೆ ({litres} ಲೀಟರ್) ಲಘು ನೀರಾವರಿ ಮಾಡಿ. ಮಣ್ಣಿನ ತೇವಾಂಶ {moisture}% ಇದೆ, ಇದು {stage} ಹಂತಕ್ಕೆ ಸಾಕು.',
     postpone_rain: 'ಈಗ ನೀರು ಕೊಡಬೇಡಿ: ಮಳೆಯ ಸಾಧ್ಯತೆ {rain}% ಇದೆ ಮತ್ತು ಮಣ್ಣಿನ ತೇವಾಂಶ ({moisture}%) ಅಲ್ಲಿಯವರೆಗೆ ಸಾಕು. ಈಗ ನೀರು ಕೊಟ್ಟರೆ ನೀರು ಮತ್ತು ವಿದ್ಯುತ್ ವ್ಯರ್ಥವಾಗುತ್ತದೆ ಮತ್ತು ಬೇರುಗಳ ಬಳಿ ನೀರು ನಿಲ್ಲಬಹುದು.',
     not_needed: 'ಸದ್ಯಕ್ಕೆ ನೀರಿನ ಅಗತ್ಯವಿಲ್ಲ. ಮಣ್ಣಿನ ತೇವಾಂಶ {moisture}% ಇದೆ, ಇದು {stage} ಹಂತಕ್ಕೆ ಸಾಕು; ಸುಮಾರು ಎರಡು ದಿನಗಳ ನಂತರ ಸೆನ್ಸರ್ ಮತ್ತೆ ನೋಡಿ.'
   }
@@ -343,7 +343,7 @@ const CHAT_SYSTEM = [
 const describeDecision = (d) =>
   d.urgency === 'Not Required'
     ? `${d.actionTitle}: no irrigation now`
-    : `${d.actionTitle}: irrigate ${d.recommendedDelayDays === 0 ? 'today' : 'tomorrow'} at ${String(d.recommendedTime || '06:00 AM').split(' or ')[0]} for ${d.duration} hours (${Number(d.waterRequirement || 0).toLocaleString('en-IN')} litres)`;
+    : `${d.actionTitle}: irrigate ${d.recommendedDelayDays === 0 ? 'today' : d.recommendedDelayDays === 1 ? 'tomorrow' : `in ${d.recommendedDelayDays} days`} at ${String(d.recommendedTime || '06:00 AM').split(' or ')[0]} for ${d.duration} hours (${Number(d.waterRequirement || 0).toLocaleString('en-IN')} litres)`;
 
 const buildChatPrompt = ({ message, language, plot, latestMoisture, weather, decision }) => {
   const lang = normalizeLanguage(language);
