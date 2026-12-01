@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { formatLiters, formatDate, getStatusColor } from '../utils/formatters';
 import api from '../services/api';
+import AdvisorySourceBadge from './AdvisorySourceBadge';
+import { LANGUAGE_NAMES } from '../utils/languages';
 
 const RecommendationCard = ({ recommendation, onStatusChange, onModify }) => {
   const [loading, setLoading] = useState(false);
@@ -54,7 +56,7 @@ const RecommendationCard = ({ recommendation, onStatusChange, onModify }) => {
   const isAccepted = recommendation.status === 'Accepted';
 
   return (
-    <div className="rounded-3xl bg-gradient-to-br from-white via-white to-agri-50/40 border border-agri-200 shadow-lg p-5 sm:p-6 relative overflow-hidden">
+    <div className="rounded-3xl bg-gradient-to-br from-white via-white to-agri-50 border border-agri-200 shadow-lg p-5 sm:p-6 relative overflow-hidden">
       {/* Top Banner Tag */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
         <div className="flex items-center gap-2">
@@ -76,9 +78,9 @@ const RecommendationCard = ({ recommendation, onStatusChange, onModify }) => {
           </div>
         </div>
 
-        {/* Demo Model Badge */}
+        {/* Engine badge */}
         <span className="text-[10px] font-semibold tracking-wider uppercase px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-          AI Recommendation – Demo Model
+          Agronomic engine
         </span>
       </div>
 
@@ -129,8 +131,23 @@ const RecommendationCard = ({ recommendation, onStatusChange, onModify }) => {
         </div>
       </div>
 
+      {/* Farmer-language advisory from the Generative AI layer */}
+      {recommendation.advisoryText && (
+        <div className="rounded-2xl border border-violet-300 bg-violet-50 p-3.5 sm:p-4 mb-4" data-testid="advisory-text">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Advisory · {LANGUAGE_NAMES[recommendation.advisoryLanguage] || 'English'}
+            </span>
+            <AdvisorySourceBadge source={recommendation.advisorySource} />
+          </div>
+          <p className="text-sm text-slate-800 leading-relaxed" lang={recommendation.advisoryLanguage || 'en'}>
+            {recommendation.advisoryText}
+          </p>
+        </div>
+      )}
+
       {/* Reasoning Breakdown Box */}
-      <div className="rounded-2xl bg-emerald-50/60 border border-emerald-200/80 p-3.5 sm:p-4 mb-4">
+      <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 sm:p-4 mb-4">
         <div className="flex items-start gap-2.5">
           <Info className="w-4 h-4 text-agri-700 shrink-0 mt-0.5" />
           <div className="space-y-2">
@@ -190,7 +207,7 @@ const RecommendationCard = ({ recommendation, onStatusChange, onModify }) => {
       )}
 
       {isAccepted && (
-        <div className="flex items-center justify-between text-xs text-emerald-800 bg-emerald-100/70 px-4 py-2 rounded-xl border border-emerald-200">
+        <div className="flex items-center justify-between text-xs text-emerald-800 bg-emerald-100 px-4 py-2 rounded-xl border border-emerald-200">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             <span className="font-semibold">Recommendation Accepted & Scheduled</span>

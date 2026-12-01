@@ -17,11 +17,15 @@ import {
   Info
 } from 'lucide-react';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { LANGUAGES } from '../utils/languages';
 import RecommendationCard from '../components/RecommendationCard';
 import { formatLiters, formatDate, getStatusColor } from '../utils/formatters';
 
 const Advisory = () => {
   const [searchParams] = useSearchParams();
+  const { user } = useAuth();
+  const [language, setLanguage] = useState(user?.preferredLanguage || 'en');
   const initialPlotId = searchParams.get('plotId');
 
   const [plots, setPlots] = useState([]);
@@ -100,13 +104,15 @@ const Advisory = () => {
       setGenerating(true);
       setNotification({ type: '', text: '' });
 
-      const res = await api.post('/recommendations/generate', { plotId: selectedPlotId });
+      const res = await api.post('/recommendations/generate', { plotId: selectedPlotId, language });
       if (res.data.success) {
         setActiveRecommendation(res.data.data);
         setRecommendationHistory(prev => [res.data.data, ...prev]);
         setNotification({
           type: 'success',
-          text: '✨ Fresh AI recommendation generated and stored in MongoDB!'
+          text: res.data.data.advisorySource === 'gemini'
+            ? '✨ New recommendation generated, with an advisory written by Gemini.'
+            : '✨ New recommendation generated (advisory from the rule-based fallback).'
         });
       }
     } catch (err) {
@@ -148,15 +154,15 @@ const Advisory = () => {
               AI Irrigation Advisory Workbench
             </h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200">
-              Demo Model
+              Engine + Gemini
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real-time multi-variable agronomic engine computing sugarcane water requirement & schedule.
+            The agronomic engine decides when and how much to irrigate; Gemini explains it in your language.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2">
             <label className="text-xs font-bold text-slate-600">Select Plot:</label>
             <select
@@ -172,12 +178,26 @@ const Advisory = () => {
             </select>
           </div>
 
+          <div className="flex items-center gap-2">
+            <label htmlFor="advisory-language" className="text-xs font-bold text-slate-600">Language:</label>
+            <select
+              id="advisory-language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className="text-xs font-bold px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-agri-500"
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>{l.name}</option>
+              ))}
+            </select>
+          </div>
+
           <button
             onClick={handleGenerate}
             disabled={generating}
             className="py-2.5 px-4 rounded-xl bg-agri-800 hover:bg-agri-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-agri-800/20 transition-all hover:scale-105"
           >
-            <Sparkles className={`w-4 h-4 text-limeGreen ${generating ? 'animate-spin' : ''}`} />
+            <Sparkles className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             <span>{generating ? 'Processing Engine...' : 'Generate New Recommendation'}</span>
           </button>
         </div>
@@ -190,7 +210,7 @@ const Advisory = () => {
         </h3>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-100">
+          <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
             <span className="text-[10px] font-semibold text-slate-500 flex items-center gap-1">
               <Droplets className="w-3 h-3 text-blue-500" /> Soil Moisture
             </span>
@@ -309,7 +329,7 @@ const Advisory = () => {
                 </tr>
               ) : (
                 recommendationHistory.map((rec) => (
-                  <tr key={rec._id} className="hover:bg-slate-50/70 transition-colors">
+                  <tr key={rec._id} className="hover:bg-slate-50 transition-colors">
                     <td className="p-3 font-medium text-slate-700">{formatDate(rec.createdAt)}</td>
                     <td className="p-3 font-semibold text-slate-900">{rec.actionTitle}</td>
                     <td className="p-3">{formatDate(rec.recommendedDate)} ({rec.recommendedTime || '06:00 AM'})</td>

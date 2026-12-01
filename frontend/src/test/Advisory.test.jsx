@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Advisory from '../pages/Advisory';
+import { AuthProvider } from '../context/AuthContext';
 import api from '../services/api';
 
 vi.mock('../services/api', () => ({
@@ -25,6 +26,9 @@ const recommendation = {
   recommendedDate: '2026-12-02T00:00:00.000Z',
   recommendedTime: '06:00 AM',
   status: 'Pending',
+  advisoryText: 'Irrigate tomorrow at 06:00 AM for about 3.5 hours (42,000 litres).',
+  advisoryLanguage: 'en',
+  advisorySource: 'gemini',
   createdAt: '2026-12-01T00:00:00.000Z'
 };
 
@@ -44,9 +48,11 @@ const mockReads = ({ history = [] } = {}) => {
 
 const renderAdvisory = () =>
   render(
-    <MemoryRouter initialEntries={['/advisory']}>
-      <Advisory />
-    </MemoryRouter>
+    <AuthProvider>
+      <MemoryRouter initialEntries={['/advisory']}>
+        <Advisory />
+      </MemoryRouter>
+    </AuthProvider>
   );
 
 describe('Advisory', () => {
@@ -69,8 +75,8 @@ describe('Advisory', () => {
     await screen.findByRole('option', { name: /North Field/ });
     await userEvent.setup().click(screen.getByRole('button', { name: /generate new recommendation/i }));
 
-    expect(api.post).toHaveBeenCalledWith('/recommendations/generate', { plotId: 'p1' });
-    expect(await screen.findByText(/stored in MongoDB/)).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledWith('/recommendations/generate', { plotId: 'p1', language: 'en' });
+    expect(await screen.findByText(/advisory written by Gemini/)).toBeInTheDocument();
     expect(screen.getAllByText('Moderate Irrigation Required').length).toBeGreaterThan(0);
     expect(screen.getByText(recommendation.reason)).toBeInTheDocument();
   });
@@ -84,5 +90,40 @@ describe('Advisory', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: /generate new recommendation/i }));
 
     expect(await screen.findByText('Not authorized to access this plot')).toBeInTheDocument();
+  });
+
+  it('shows the advisory text with a "Powered by Gemini" badge', async () => {
+    mockReads();
+    api.post.mockResolvedValueOnce({ data: { success: true, data: recommendation } });
+    renderAdvisory();
+
+    await screen.findByRole('option', { name: /North Field/ });
+    await userEvent.setup().click(screen.getByRole('button', { name: /generate new recommendation/i }));
+
+    const advisory = await screen.findByTestId('advisory-text');
+    expect(advisory).toHaveTextContent(recommendation.advisoryText);
+    expect(advisory).toHaveTextContent('Powered by Gemini AI');
+  });
+
+  it('sends the chosen language and labels a rule-based fallback honestly', async () => {
+    mockReads();
+    api.post.mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { ...recommendation, advisoryLanguage: 'mr', advisorySource: 'rule-based', advisoryText: 'उद्या 06:00 AM वाजता पाणी द्या.' }
+      }
+    });
+    renderAdvisory();
+
+    await screen.findByRole('option', { name: /North Field/ });
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText(/language/i), 'mr');
+    await user.click(screen.getByRole('button', { name: /generate new recommendation/i }));
+
+    expect(api.post).toHaveBeenCalledWith('/recommendations/generate', { plotId: 'p1', language: 'mr' });
+    const advisory = await screen.findByTestId('advisory-text');
+    expect(advisory).toHaveTextContent('Marathi');
+    expect(advisory).toHaveTextContent('Rule-based fallback');
+    expect(await screen.findByText(/advisory from the rule-based fallback/)).toBeInTheDocument();
   });
 });

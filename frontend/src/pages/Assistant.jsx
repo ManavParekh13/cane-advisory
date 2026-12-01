@@ -11,6 +11,7 @@ import {
   Sprout
 } from 'lucide-react';
 import api from '../services/api';
+import AdvisorySourceBadge from '../components/AdvisorySourceBadge';
 import { useAuth } from '../context/AuthContext';
 import { LANGUAGES } from '../utils/constants';
 
@@ -42,7 +43,7 @@ const Assistant = () => {
           {
             _id: 'welcome',
             message: null,
-            response: `Hello ${user?.name || 'Farmer'}! I am SmartSugar AI Assistant. I am constantly monitoring your soil moisture telemetry and local weather. How can I help with your sugarcane irrigation today?`,
+            response: `Hello ${user?.name || 'Farmer'}! I am the Cane Advisory assistant. I am constantly monitoring your soil moisture telemetry and local weather. How can I help with your sugarcane irrigation today?`,
             timestamp: new Date()
           }
         ]);
@@ -130,7 +131,7 @@ const Assistant = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-extrabold text-slate-900 text-base sm:text-lg">
-                SmartSugar AI Farmer Assistant
+                Cane Advisory Assistant
               </h1>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-agri-800">
                 Live
@@ -190,8 +191,13 @@ const Assistant = () => {
               <div className="w-7 h-7 rounded-xl bg-agri-100 border border-agri-200 flex items-center justify-center text-agri-800 shrink-0 mt-0.5">
                 <Bot className="w-4 h-4" />
               </div>
-              <div className="max-w-xl rounded-2xl rounded-tl-sm bg-slate-50 border border-slate-200/80 p-4 text-xs sm:text-sm text-slate-800 shadow-sm leading-relaxed whitespace-pre-line">
+              <div className="max-w-xl rounded-2xl rounded-tl-sm bg-slate-50 border border-slate-200 p-4 text-xs sm:text-sm text-slate-800 shadow-sm leading-relaxed whitespace-pre-line">
                 {msg.response}
+                {msg.source && (
+                  <div className="mt-2">
+                    <AdvisorySourceBadge source={msg.source} />
+                  </div>
+                )}
               </div>
             </div>
           </div>
