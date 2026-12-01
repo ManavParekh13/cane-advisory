@@ -6,6 +6,7 @@ const Weather = require('../models/Weather');
 const { getAssistantResponse } = require('../services/assistantService');
 const { writeChatAnswer } = require('../services/advisoryWriter');
 const { canAccessPlot } = require('../utils/ownership');
+const { calculateIrrigationRecommendation } = require('../services/irrigationEngine');
 
 // @desc    Send message to AI assistant
 // @route   POST /api/assistant/chat
@@ -47,7 +48,9 @@ exports.chatWithAssistant = async (req, res, next) => {
     const weather = weatherDoc ? weatherDoc.toObject() : { temperature: 30, humidity: 62, rainProbability: 15 };
 
     // 4. Generate assistant response: Gemini when configured, else the keyword assistant
-    const context = { message, language, user: req.user, plot: selectedPlot, latestMoisture, weather };
+    // The engine's current decision, so the assistant can't contradict the advisory.
+    const decision = selectedPlot ? calculateIrrigationRecommendation({ plot: selectedPlot, currentMoisture: latestMoisture, weather }) : null;
+    const context = { message, language, user: req.user, plot: selectedPlot, latestMoisture, weather, decision };
     const gemini = await writeChatAnswer(context);
     const responseText = gemini.text || (await getAssistantResponse(context));
     const source = gemini.text ? 'gemini' : 'rule-based';

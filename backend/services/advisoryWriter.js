@@ -142,7 +142,7 @@ const resetDiscovery = () => {
  * on failure text is null and reason is the last failure
  * ('not-configured' | 'timeout' | 'api-error-<status>' | 'api-error' | 'empty-response').
  */
-const generateDetailed = async ({ prompt, systemInstruction, maxOutputTokens = 1024 }) => {
+const generateDetailed = async ({ prompt, systemInstruction, maxOutputTokens = 1024, validate = () => null }) => {
   const client = getClient();
   if (!client) return { text: null, model: null, reason: 'not-configured' };
   const models = modelChain();
@@ -157,8 +157,13 @@ const generateDetailed = async ({ prompt, systemInstruction, maxOutputTokens = 1
     const budget = isLast && discovered ? remaining : Math.floor(remaining / 2);
     try {
       const text = await callModel(client, models[i], { prompt, systemInstruction, maxOutputTokens }, budget);
-      if (text) return { text, model: models[i], reason: null };
-      reason = 'empty-response';
+      if (text) {
+        const issue = validate(text);
+        if (!issue) return { text, model: models[i], reason: null };
+        reason = issue;
+      } else {
+        reason = 'empty-response';
+      }
     } catch (err) {
       reason = reasonFor(err);
     }
@@ -252,11 +257,38 @@ const ruleBasedAdvisory = (rec, plot, language = 'en') => {
   return fill(TEMPLATES[lang][decisionOf(rec)], templateValues(rec, plot, lang));
 };
 
+// ---- Output checks -----------------------------------------------------------------------
+// Gemini sometimes answers in the wrong Indian script (e.g. Tamil for Kannada) or writes
+// numbers in native digits. Answers are checked before use; a failed check counts as a
+// failure of that model, so the next model (and finally the templates) is used instead.
+const LANGUAGE_PROMPT = {
+  en: 'English',
+  hi: 'Hindi, in Devanagari script (हिंदी)',
+  mr: 'Marathi, in Devanagari script (मराठी)',
+  kn: 'Kannada, in Kannada script (ಕನ್ನಡ)'
+};
+const SCRIPT = { hi: /[ऀ-ॿ]/g, mr: /[ऀ-ॿ]/g, kn: /[ಀ-೿]/g };
+const ANY_INDIC = /[ऀ-෿]/; // Devanagari … Sinhala
+
+/** Returns 'wrong-script' if text is not written in the language's script, else null. */
+const scriptIssue = (text, lang) => {
+  if (!SCRIPT[lang]) return ANY_INDIC.test(text) ? 'wrong-script' : null;
+  if (!new RegExp(SCRIPT[lang].source).test(text)) return 'wrong-script';
+  return ANY_INDIC.test(text.replace(SCRIPT[lang], '')) ? 'wrong-script' : null;
+};
+
+/** Converts Devanagari and Kannada digits to 0-9 so figures can be compared. */
+const toAsciiDigits = (text) =>
+  String(text).replace(/[०-९೦-೯]/g, (d) => {
+    const code = d.charCodeAt(0);
+    return String(code - (code >= 0x0ce6 ? 0x0ce6 : 0x0966));
+  });
+
 const ADVISORY_SYSTEM = [
   'You write irrigation advisories for sugarcane farmers in India.',
   'An agronomic engine has already made the decision; never change it, never add new numbers, never contradict it.',
-  'Write exactly two short sentences in plain language a farmer understands, in the requested language and its native script.',
-  'Use the exact figures given for hours and litres. No markdown, no bullet points, no greeting, no preamble.'
+  'Write exactly two short sentences in plain language a farmer understands, in the requested language and script only.',
+  'Use the exact figures given for hours and litres, written with the digits 0-9. No markdown, no bullet points, no greeting, no preamble.'
 ].join(' ');
 
 /** Builds the Gemini prompt. Only agronomic values go in: no user, farm or plot names. */
@@ -264,7 +296,7 @@ const buildAdvisoryPrompt = (rec, plot, language) => {
   const lang = normalizeLanguage(language);
   const v = templateValues(rec, plot, 'en');
   return [
-    `Language: ${LANGUAGES[lang]}`,
+    `Language: ${LANGUAGE_PROMPT[lang]}`,
     `Decision: ${decisionOf(rec).replace(/_/g, ' ')} (${rec.actionTitle})`,
     `Irrigation: ${rec.duration} hours, ${v.litres} litres, at ${v.time}`,
     `Crop: sugarcane, ${v.stage} stage, ${plot && plot.area ? plot.area : '?'} acres, ${plot && plot.soilType ? plot.soilType : 'unknown'} soil`,
@@ -275,21 +307,22 @@ const buildAdvisoryPrompt = (rec, plot, language) => {
 
 /**
  * Returns { text, source: 'gemini' | 'rule-based', language, model, fallbackReason }.
- * Gemini text is rejected (falls back) if it omits the irrigation hours, so a reworded
- * advisory can never silently contradict the engine. fallbackReason is null for Gemini text.
+ * Gemini text is only used if it is in the requested script and states the engine's
+ * irrigation hours, so a reworded advisory can never silently contradict the engine.
+ * fallbackReason is null for Gemini text.
  */
 const writeIrrigationAdvisory = async (rec, plot, language = 'en') => {
   const lang = normalizeLanguage(language);
-  const { text, reason, model } = await generateDetailed({ prompt: buildAdvisoryPrompt(rec, plot, lang), systemInstruction: ADVISORY_SYSTEM });
-  const mentionsHours = rec.duration > 0 ? Boolean(text && text.includes(String(rec.duration))) : true;
-  if (text && mentionsHours) return { text, source: 'gemini', language: lang, model, fallbackReason: null };
-  return {
-    text: ruleBasedAdvisory(rec, plot, lang),
-    source: 'rule-based',
-    language: lang,
-    model: null,
-    fallbackReason: text ? 'missing-engine-hours' : reason
-  };
+  const validate = (text) =>
+    scriptIssue(text, lang) ||
+    (rec.duration > 0 && !toAsciiDigits(text).includes(String(rec.duration)) ? 'missing-engine-hours' : null);
+  const { text, reason, model } = await generateDetailed({
+    prompt: buildAdvisoryPrompt(rec, plot, lang),
+    systemInstruction: ADVISORY_SYSTEM,
+    validate
+  });
+  if (text) return { text, source: 'gemini', language: lang, model, fallbackReason: null };
+  return { text: ruleBasedAdvisory(rec, plot, lang), source: 'rule-based', language: lang, model: null, fallbackReason: reason };
 };
 
 // ---------------------------------------------------------------------------
@@ -300,28 +333,42 @@ const CHAT_SYSTEM = [
   'You are Cane Advisory, an assistant for sugarcane irrigation and crop care in India.',
   'Answer in the requested language and its native script, in at most three short sentences, in plain words.',
   'Ground every answer in the field data provided; if the data does not answer the question, say so.',
+  'For questions about when or how much to irrigate, follow the engine decision exactly (day, time, hours, litres) and never contradict it.',
   'Only help with sugarcane farming, irrigation, weather and crop care; politely decline anything else.',
-  'Never invent sensor readings, prices, subsidies or news. No markdown.'
+  'Never invent sensor readings, prices, subsidies or news. Write numbers with the digits 0-9. No markdown.'
 ].join(' ');
 
-const buildChatPrompt = ({ message, language, plot, latestMoisture, weather }) => {
+const describeDecision = (d) =>
+  d.urgency === 'Not Required'
+    ? `${d.actionTitle}: no irrigation now`
+    : `${d.actionTitle}: irrigate ${d.recommendedDelayDays === 0 ? 'today' : 'tomorrow'} at ${String(d.recommendedTime || '06:00 AM').split(' or ')[0]} for ${d.duration} hours (${Number(d.waterRequirement || 0).toLocaleString('en-IN')} litres)`;
+
+const buildChatPrompt = ({ message, language, plot, latestMoisture, weather, decision }) => {
   const lang = normalizeLanguage(language);
   return [
-    `Language: ${LANGUAGES[lang]}`,
+    `Language: ${LANGUAGE_PROMPT[lang]}`,
     'Field data:',
     `- Crop stage: ${plot ? stageKey(plot.cropStage) : 'unknown'}; area: ${plot && plot.area ? plot.area + ' acres' : 'unknown'}; soil: ${plot && plot.soilType ? plot.soilType : 'unknown'}`,
     `- Latest soil moisture: ${latestMoisture ?? 'unknown'}%`,
     `- Weather: ${weather ? `${weather.temperature}°C, humidity ${weather.humidity}%, rain probability ${weather.rainProbability}%` : 'unknown'}`,
+    `- Engine decision: ${decision ? describeDecision(decision) : 'not available'}`,
     `Farmer's question: ${String(message).slice(0, 1000)}`
   ].join('\n');
 };
 
 /**
  * Returns { text, model, reason }: Gemini's answer, or text null (with the reason) so the caller
- * can use its rule-based assistant.
+ * can use its rule-based assistant. Answers in the wrong script are rejected.
  */
-const writeChatAnswer = async (ctx) =>
-  generateDetailed({ prompt: buildChatPrompt(ctx), systemInstruction: CHAT_SYSTEM, maxOutputTokens: 1024 });
+const writeChatAnswer = async (ctx) => {
+  const lang = normalizeLanguage(ctx.language);
+  return generateDetailed({
+    prompt: buildChatPrompt(ctx),
+    systemInstruction: CHAT_SYSTEM,
+    maxOutputTokens: 1024,
+    validate: (text) => scriptIssue(text, lang)
+  });
+};
 
 module.exports = {
   LANGUAGES,
@@ -334,5 +381,7 @@ module.exports = {
   buildAdvisoryPrompt,
   writeIrrigationAdvisory,
   buildChatPrompt,
-  writeChatAnswer
+  writeChatAnswer,
+  scriptIssue,
+  toAsciiDigits
 };

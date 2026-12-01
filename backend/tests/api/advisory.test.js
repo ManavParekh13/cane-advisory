@@ -75,14 +75,14 @@ test('an unsupported language is rejected', async () => {
 test('with Gemini configured, its advisory is stored with source "gemini" while the engine numbers stay', async () => {
   const { owner, plotId } = await setupPlot();
   const baseline = (await generate(owner.token, { plotId })).body.data;
-  const calls = mockGemini(() => `Irrigate lightly tomorrow for ${baseline.duration} hours. The soil is close to the comfortable range.`);
+  const calls = mockGemini(() => `उद्या ${baseline.duration} तास हलके पाणी द्या. माती योग्य ओलाव्याच्या जवळ आहे.`);
 
   const res = await generate(owner.token, { plotId, language: 'mr' });
   const rec = res.body.data;
   assert.equal(rec.advisorySource, 'gemini');
   assert.equal(rec.advisoryModel, 'gemini-3.5-flash');
   assert.equal(rec.advisoryLanguage, 'mr');
-  assert.match(rec.advisoryText, /Irrigate lightly tomorrow/);
+  assert.match(rec.advisoryText, /हलके पाणी द्या/);
   assert.equal(rec.duration, baseline.duration, 'Gemini does not change the engine decision');
   assert.equal(rec.waterRequirement, baseline.waterRequirement);
   assert.equal(calls.length, 1);

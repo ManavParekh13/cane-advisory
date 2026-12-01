@@ -178,6 +178,7 @@ const calculateIrrigationRecommendation = ({
     plotId: plot._id,
     recommendedDate,
     recommendedTime,
+    recommendedDelayDays,
     duration: durationHours,
     waterRequirement: waterLiters,
     soilMoisture: currentMoisture,
