@@ -15,7 +15,7 @@ You are helping Manav Parekh finish this repo so it is **tested, working, comple
 **Sprint 2 — Deploy and make it live (Vercel + Atlas M0).** Give me the exact dashboard steps I do:
 - create the Atlas M0 cluster, a DB user with a strong generated password, and Network Access
 - Vercel needs `0.0.0.0/0` because its IPs change; explain that risk and why a strong password and a least-privilege DB user matter
-- import into Vercel and set `MONGODB_URI`, `JWT_SECRET` and the other env vars
+- import into Vercel and set `MONGO_URI` (the name the code reads), `JWT_SECRET` and the other env vars
 
 Add `/api/health`. After I deploy, smoke test the live site: register, add a plot, get a recommendation. Add the live link to the top of the README.
 

@@ -38,6 +38,13 @@ embedded database.
    | `JWT_EXPIRE` | `7d` |
    | `NODE_ENV` | `production` |
 
+   The variable is `MONGO_URI` (not `MONGODB_URI`). If it is missing, the API falls back to `localhost` and every
+   request fails. `JWT_SECRET` is required: on Vercel or with `NODE_ENV=production`, the API refuses to start without
+   it, so tokens are never signed with a default value. `JWT_EXPIRE` defaults to `7d` if unset.
+
+   The serverless function installs its packages from the **root** `package.json`, not `backend/package.json`.
+   A backend test fails if a backend runtime dependency is missing from the root.
+
 3. Deploy, then open the deployment URL and sign in with a demo account from the README.
 
 ## 4. After it is live

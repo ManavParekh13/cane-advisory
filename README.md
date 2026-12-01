@@ -5,6 +5,26 @@
 
 ---
 
+## ✅ Status
+
+What is real, what is simulated, and what is not built yet. Legend: ✅ real · 🟡 partial · 🧪 simulated · ❌ not built
+
+| Feature | Status | Notes |
+|---|---|---|
+| Register / login / JWT / roles | ✅ real | bcrypt-hashed passwords, JWT auth. Sign-up creates farmers only. API-tested (bad password, duplicate email, 401s, expired and forged tokens) |
+| Farm & plot CRUD | ✅ real | Stored in MongoDB. Farmers are limited to their own data. API-tested, including cross-user access attempts |
+| Input validation | ✅ real | zod on auth, farm, plot and recommendation-generation bodies. Other endpoints are not validated yet |
+| Irrigation engine | ✅ real | Deterministic agronomic rules (moisture, crop stage, soil, weather), **not** a trained ML model. Unit-tested |
+| Recommendations (generate / accept / reject) | ✅ real | Runs the engine on the plot's latest stored readings. API-tested |
+| Sensor readings | 🧪 simulated | No physical IoT devices. A simulator writes readings every 60 s when the backend runs as a normal Node server. On Vercel there is no background process, so readings only change when triggered from the UI |
+| Weather forecast | 🧪 simulated | Seeded demo data, or a fixed pattern generated in `weatherController.js`. No weather API is called |
+| Multilingual assistant (EN/HI/MR/KN) | 🟡 partial | Keyword rules with canned answers, no LLM. Unit-tested |
+| Frontend | 🟡 partial | 11 pages, code-split per route. Component tests cover login, route guards and the advisory page only |
+| CI | ✅ real | GitHub Actions: backend tests, frontend tests, frontend build |
+| Deployment | ❌ not built | Not deployed yet. Target: Vercel + MongoDB Atlas M0 (see `DEPLOYMENT.md`) |
+
+---
+
 ## 📌 1. Project Overview
 
 **SmartSugar** is an agricultural decision-support web application engineered to optimize water usage, prevent drought stress, and maximize sucrose yields for sugarcane cultivators. 
@@ -101,7 +121,7 @@ $$\text{Sensors} \rightarrow \text{Weather Forecast} \rightarrow \text{AI Engine
 ## 🚀 6. Installation & Quick Start
 
 ### Prerequisites
-- Node.js (v18+ or v20 LTS recommended)
+- Node.js 22 (the version CI and Vercel use; the frontend test tooling needs 22.22+ or 24.15+)
 - npm (v9+)
 
 ### Step 1: Clone Repository
@@ -132,8 +152,13 @@ Open your browser at: **`http://localhost:5173`**
 ### Running the tests
 ```bash
 cd backend
-npm test      # 20 unit tests: irrigation engine rules and the multilingual assistant
+npm test      # engine + assistant unit tests, and API tests (supertest + in-memory MongoDB)
+
+cd ../frontend
+npm test      # component tests (Vitest + Testing Library): login, route guards, advisory
 ```
+The first backend run downloads a MongoDB binary for `mongodb-memory-server` (about 70 MB). CI runs both suites
+and the frontend build on every push and pull request.
 
 ---
 
@@ -150,8 +175,12 @@ npm test      # 20 unit tests: irrigation engine rules and the multilingual assi
 
 ## 🌐 8. REST API Documentation
 
+Request bodies for auth, farms, plots and recommendation generation are validated with zod. Invalid input returns
+`400` with `{ success: false, message, errors: [{ field, message }] }`, and unknown fields are dropped. Farmers can only
+access their own farms, plots and recommendations (`403` otherwise); admins and agronomists can access all.
+
 ### Authentication
-- `POST /api/auth/register` — Register a new farmer
+- `POST /api/auth/register` — Register a new farmer (public sign-up cannot create admin or agronomist accounts)
 - `POST /api/auth/login` — Sign in and retrieve JWT token
 - `GET  /api/auth/me` — Get current user profile *(Protected)*
 - `POST /api/auth/logout` — Invalidate user session
