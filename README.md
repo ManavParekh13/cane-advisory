@@ -1,5 +1,7 @@
 # 🌱 SmartSugar – AI Irrigation Advisory System
 
+**Live demo: https://smartsugar.vercel.app** (demo logins in [section 7](#-7-demo-credentials-for-grading--testing))
+
 > **A Full-Stack Agricultural Decision-Support System for Sugarcane Precision Irrigation**  
 > *Developed as a College-Level Mini Project (AgriTech & AI Specialization)*
 
@@ -20,8 +22,9 @@ What is real, what is simulated, and what is not built yet. Legend: ✅ real · 
 | Weather forecast | 🧪 simulated | Seeded demo data, or a fixed pattern generated in `weatherController.js`. No weather API is called |
 | Multilingual assistant (EN/HI/MR/KN) | 🟡 partial | Keyword rules with canned answers, no LLM. Unit-tested |
 | Frontend | 🟡 partial | 11 pages, code-split per route. Component tests cover login, route guards and the advisory page only |
+| Health endpoint | ✅ real | `GET /api/health` checks the database and reports the version and deployed commit |
 | CI | ✅ real | GitHub Actions: backend tests, frontend tests, frontend build |
-| Deployment | ❌ not built | Not deployed yet. Target: Vercel + MongoDB Atlas M0 (see `DEPLOYMENT.md`) |
+| Deployment | ✅ real | Live on Vercel (Hobby) with MongoDB Atlas M0 in Mumbai; API functions run in Mumbai (`bom1`). Smoke-tested: register, login, farm, plot, recommendation. See `DEPLOYMENT.md` |
 
 ---
 
@@ -178,6 +181,10 @@ and the frontend build on every push and pull request.
 Request bodies for auth, farms, plots and recommendation generation are validated with zod. Invalid input returns
 `400` with `{ success: false, message, errors: [{ field, message }] }`, and unknown fields are dropped. Farmers can only
 access their own farms, plots and recommendations (`403` otherwise); admins and agronomists can access all.
+
+### Health
+- `GET /api/health` — Public. Runs one cheap database read and returns `200 { status: "ok", db: "ok", version, commit }`,
+  or `503 { status: "error", db: "down", ... }` if the database can't be queried. `commit` is the deployed Git commit on Vercel.
 
 ### Authentication
 - `POST /api/auth/register` — Register a new farmer (public sign-up cannot create admin or agronomist accounts)

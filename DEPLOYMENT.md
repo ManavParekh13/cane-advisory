@@ -36,7 +36,10 @@ embedded database.
    | `MONGO_URI` | your Atlas connection string |
    | `JWT_SECRET` | a long random string (for example `openssl rand -hex 32`) |
    | `JWT_EXPIRE` | `7d` |
-   | `NODE_ENV` | `production` |
+
+   **Do not set `NODE_ENV` in Vercel.** Vercel applies env vars to the build too, and with `NODE_ENV=production`
+   `npm install` skips devDependencies, so the frontend build fails with `vite: command not found`. It isn't needed:
+   the code detects Vercel through the `VERCEL` variable, and Vercel sets `NODE_ENV=production` at runtime itself.
 
    The variable is `MONGO_URI` (not `MONGODB_URI`). If it is missing, the API falls back to `localhost` and every
    request fails. `JWT_SECRET` is required: on Vercel or with `NODE_ENV=production`, the API refuses to start without
@@ -45,7 +48,9 @@ embedded database.
    The serverless function installs its packages from the **root** `package.json`, not `backend/package.json`.
    A backend test fails if a backend runtime dependency is missing from the root.
 
-3. Deploy, then open the deployment URL and sign in with a demo account from the README.
+3. Under **Settings → Functions**, set the function region to the one closest to your Atlas cluster (this project
+   uses Mumbai, `bom1`, for an Atlas cluster in `ap-south-1`). Otherwise every DB query crosses continents.
+4. Deploy, then open the deployment URL and sign in with a demo account from the README.
 
 ## 4. After it is live
 
