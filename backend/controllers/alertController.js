@@ -33,8 +33,9 @@ exports.getAlerts = async (req, res, next) => {
 // @access  Private
 exports.markAsRead = async (req, res, next) => {
   try {
-    const alert = await Alert.findByIdAndUpdate(
-      req.params.id,
+    // Only the user's own alerts (or broadcasts) can be marked read.
+    const alert = await Alert.findOneAndUpdate(
+      { _id: req.params.id, $or: [{ userId: req.user.id }, { userId: null }] },
       { isRead: true },
       { new: true }
     );

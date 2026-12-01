@@ -2,6 +2,7 @@ const Irrigation = require('../models/Irrigation');
 const Plot = require('../models/Plot');
 const Farm = require('../models/Farm');
 const Alert = require('../models/Alert');
+const { loadAccessiblePlot, canAccessPlot } = require('../utils/ownership');
 
 // @desc    Get all irrigation records
 // @route   GET /api/irrigation
@@ -41,6 +42,7 @@ exports.getIrrigations = async (req, res, next) => {
 // @access  Private
 exports.getIrrigationByPlot = async (req, res, next) => {
   try {
+    if (!(await loadAccessiblePlot(req, res, req.params.plotId))) return;
     const irrigations = await Irrigation.find({ plotId: req.params.plotId })
       .populate('plotId', 'plotName area cropStage')
       .sort({ scheduledDate: -1 });
@@ -62,10 +64,8 @@ exports.createIrrigation = async (req, res, next) => {
   try {
     const { plotId, scheduledDate, startTime, duration, waterQuantity, status, source, notes } = req.body;
 
-    const plot = await Plot.findById(plotId);
-    if (!plot) {
-      return res.status(404).json({ success: false, message: 'Plot not found' });
-    }
+    const plot = await loadAccessiblePlot(req, res, plotId);
+    if (!plot) return;
 
     const irrigation = await Irrigation.create({
       plotId,
@@ -103,6 +103,9 @@ exports.updateIrrigation = async (req, res, next) => {
     if (!irrigation) {
       return res.status(404).json({ success: false, message: 'Irrigation record not found' });
     }
+    if (!(await canAccessPlot(req.user, irrigation.plotId))) {
+      return res.status(403).json({ success: false, message: 'Not authorized to change this irrigation' });
+    }
 
     irrigation = await Irrigation.findByIdAndUpdate(
       req.params.id,
@@ -137,9 +140,12 @@ exports.updateIrrigation = async (req, res, next) => {
 // @access  Private
 exports.deleteIrrigation = async (req, res, next) => {
   try {
-    const irrigation = await Irrigation.findById(req.params.id);
+    const irrigation = await Irrigation.findById(req.params.id).populate('plotId');
     if (!irrigation) {
       return res.status(404).json({ success: false, message: 'Irrigation record not found' });
+    }
+    if (!(await canAccessPlot(req.user, irrigation.plotId))) {
+      return res.status(403).json({ success: false, message: 'Not authorized to delete this irrigation' });
     }
 
     await irrigation.deleteOne();

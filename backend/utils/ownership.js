@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Farm = require('../models/Farm');
 
 // Farmers may only touch their own farms/plots; admins and agronomists can access all.
@@ -15,4 +16,22 @@ const canAccessPlot = async (user, plot) => {
   return canAccessFarm(user, farm);
 };
 
-module.exports = { canAccessFarm, canAccessPlot };
+/**
+ * Loads a plot the current user may access. Sends 404 (missing / invalid id) or 403
+ * (someone else's plot) and returns null; otherwise returns the plot.
+ */
+const loadAccessiblePlot = async (req, res, plotId) => {
+  const Plot = mongoose.model('Plot');
+  const plot = plotId && mongoose.isValidObjectId(plotId) ? await Plot.findById(plotId) : null;
+  if (!plot) {
+    res.status(404).json({ success: false, message: 'Plot not found' });
+    return null;
+  }
+  if (!(await canAccessPlot(req.user, plot))) {
+    res.status(403).json({ success: false, message: 'Not authorized to access this plot' });
+    return null;
+  }
+  return plot;
+};
+
+module.exports = { canAccessFarm, canAccessPlot, loadAccessiblePlot };

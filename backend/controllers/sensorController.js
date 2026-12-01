@@ -1,6 +1,7 @@
 const Sensor = require('../models/Sensor');
 const Plot = require('../models/Plot');
 const { simulateNewReadings } = require('../services/sensorSimulator');
+const { loadAccessiblePlot } = require('../utils/ownership');
 
 // @desc    Add sensor reading
 // @route   POST /api/sensors
@@ -8,6 +9,7 @@ const { simulateNewReadings } = require('../services/sensorSimulator');
 exports.createSensorReading = async (req, res, next) => {
   try {
     const { plotId, sensorType, value, unit, batteryLevel } = req.body;
+    if (!(await loadAccessiblePlot(req, res, plotId))) return;
 
     const sensor = await Sensor.create({
       plotId,
@@ -32,6 +34,7 @@ exports.createSensorReading = async (req, res, next) => {
 // @access  Private
 exports.getSensorsByPlot = async (req, res, next) => {
   try {
+    if (!(await loadAccessiblePlot(req, res, req.params.plotId))) return;
     const sensors = await Sensor.find({ plotId: req.params.plotId })
       .sort({ timestamp: -1 })
       .limit(100);
@@ -51,6 +54,7 @@ exports.getSensorsByPlot = async (req, res, next) => {
 // @access  Private
 exports.getLatestSensors = async (req, res, next) => {
   try {
+    if (!(await loadAccessiblePlot(req, res, req.params.plotId))) return;
     const sensorTypes = ['Soil Moisture', 'Temperature', 'Humidity', 'Soil Temperature'];
     const latest = {};
 
@@ -101,6 +105,7 @@ exports.getSensorHistory = async (req, res, next) => {
   try {
     const { plotId } = req.params;
     const { range = '7d' } = req.query;
+    if (!(await loadAccessiblePlot(req, res, plotId))) return;
 
     let days = 7;
     if (range === '24h') days = 1;
