@@ -3,11 +3,15 @@ const dotenv = require('dotenv');
 const cors = require('cors');
 const morgan = require('morgan');
 const connectDB = require('./config/db');
+const { getJwtSecret } = require('./config/jwt');
 const { errorHandler } = require('./middleware/errorMiddleware');
 const { startSensorSimulator } = require('./services/sensorSimulator');
 
 // Load environment variables
 dotenv.config();
+
+// Fail fast on a missing JWT_SECRET in production / on Vercel (throws with a clear message).
+getJwtSecret();
 
 // Initialize express app
 const app = express();
@@ -58,6 +62,19 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Make sure the DB is connected before any route runs. On Vercel, startServer() never
+// runs (api/index.js only require()s this file), so this is the only place a connection
+// is opened. connectDB() returns immediately once connected.
+app.use('/api', async (req, res, next) => {
+  if (req.path === '/health') return next();
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Mount Routes
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/farms', require('./routes/farmRoutes'));
@@ -70,16 +87,6 @@ app.use('/api/alerts', require('./routes/alertRoutes'));
 app.use('/api/assistant', require('./routes/assistantRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/stats', require('./routes/statsRoutes'));
-
-// Ensure DB is connected for serverless invocations
-app.use(async (req, res, next) => {
-  try {
-    await connectDB();
-    next();
-  } catch (err) {
-    next(err);
-  }
-});
 
 // Central Error Handler
 app.use(errorHandler);

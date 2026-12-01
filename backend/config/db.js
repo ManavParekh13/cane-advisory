@@ -1,13 +1,23 @@
 const mongoose = require('mongoose');
 
 let memoryServer = null;
+let pending = null;
 
+// Concurrent callers (e.g. several requests hitting a cold serverless instance) share one
+// in-flight connection attempt instead of each opening their own.
 const connectDB = async () => {
-  // If already connected, reuse existing connection
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
+  if (!pending) {
+    pending = openConnection().finally(() => {
+      pending = null;
+    });
+  }
+  return pending;
+};
 
+const openConnection = async () => {
   try {
     const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/smartsugar';
     

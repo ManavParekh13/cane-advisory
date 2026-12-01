@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { getJwtSecret, getJwtExpire } = require('../config/jwt');
 
 const userSchema = new mongoose.Schema(
   {
@@ -68,8 +69,8 @@ userSchema.methods.matchPassword = async function (enteredPassword) {
 userSchema.methods.getSignedJwtToken = function () {
   return jwt.sign(
     { id: this._id, role: this.role, email: this.email, name: this.name },
-    process.env.JWT_SECRET || 'smartsugar_secret_fallback',
-    { expiresIn: process.env.JWT_EXPIRE || '30d' }
+    getJwtSecret(),
+    { expiresIn: getJwtExpire() }
   );
 };
 
