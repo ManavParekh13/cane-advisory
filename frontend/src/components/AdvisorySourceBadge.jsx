@@ -11,7 +11,7 @@ const REASONS = {
 const AdvisorySourceBadge = ({ source, reason }) =>
   source === 'gemini' ? (
     <span
-      className="inline-flex items-center gap-1 rounded-full border border-violet-300 bg-gradient-to-r from-violet-500/20 to-cyan-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-violet-200"
+      className="inline-flex items-center gap-1 rounded-full border border-violet-300 bg-gradient-to-r from-violet-500/20 to-cyan-400/20 px-2.5 py-0.5 text-[11px] font-semibold text-violet-300"
       title="Written by Google Gemini from the engine's decision"
     >
       <span aria-hidden="true">✦</span> Powered by Gemini AI
