@@ -11,10 +11,12 @@
 const { GoogleGenAI } = require('@google/genai');
 
 const LANGUAGES = { en: 'English', hi: 'Hindi', mr: 'Marathi', kn: 'Kannada' };
-const DEFAULT_MODEL = 'gemini-3.5-flash';
+// Flash-Lite: fast for two-sentence answers, and on the free tier far less often overloaded
+// than Flash (live: Flash returned 503s and timeouts, Flash-Lite answered in ~1-2 s).
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 // Optional extra models (comma-separated) tried in order when the main model fails. If they
 // also fail, models the key can actually use are discovered with models.list() (below).
-const DEFAULT_FALLBACK_MODELS = '';
+const DEFAULT_FALLBACK_MODELS = 'gemini-3.5-flash';
 const DEFAULT_TIMEOUT_MS = 15000; // total budget across all models
 const timeoutMs = () => Number(process.env.GEMINI_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
 const modelChain = () => [

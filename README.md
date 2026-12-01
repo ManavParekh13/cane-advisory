@@ -24,8 +24,8 @@ Legend: ✅ real · 🟡 partial · 🧪 simulated · ❌ not built
 | Accounts, login, roles | ✅ real | bcrypt passwords, JWT. Public sign-up creates farmers only. API-tested, including bad passwords, duplicate emails, expired and forged tokens |
 | Farms and plots | ✅ real | MongoDB. Farmers can only see and change their own data (tested with cross-user attempts) |
 | Irrigation engine | ✅ real | Deterministic agronomic rules, **not** a trained ML model. Decides hours, litres, timing, urgency and stress risk. Unit-tested |
-| Gemini advisory (4 languages) | 🟡 ready, key pending | Gemini writes the explanation; the engine sets every number. Falls back to built-in templates without a key, on errors, after 7 s, or if Gemini's text drops the engine's hours. Each advisory is labelled with its source. **The live site has no Gemini key yet, so it currently serves the template fallback** |
-| Assistant chat | ✅ real | Gemini answers grounded in the plot's latest readings; keyword rules as the fallback, labelled the same way |
+| Gemini advisory (4 languages) | ✅ real | Gemini writes the explanation; the engine sets every number. Each answer is checked: it must be in the requested script (a Kannada request answered in Tamil is rejected) and state the engine's hours. Overloaded or missing models fall through to a fallback model, then to models discovered for the key, then to built-in templates. Each advisory is labelled with its source, model and fallback reason |
+| Assistant chat | ✅ real | Gemini answers grounded in the plot's readings **and the engine's current decision**, so chat can't contradict the advisory; keyword rules as the fallback, labelled the same way |
 | Live news | ✅ real | Google News RSS for sugarcane, irrigation, weather and market topics in India. Cached 30 minutes; shows the last real result (marked stale) or an error during an outage, never placeholder stories |
 | Analytics | ✅ real | Computed from stored records: water recommended vs applied, acceptance rate, 14-day moisture trend. No "savings" claims against a hypothetical baseline |
 | Sensor readings | 🧪 simulated | No physical sensors. A simulator writes readings every 60 s when the API runs as a normal Node server; on Vercel they change only when "refresh sensors" is pressed |
@@ -134,7 +134,9 @@ access their own farms, plots, recommendations and chats (`403` otherwise).
 | `JWT_SECRET` | in production | Signs login tokens. The API refuses to start in production without it |
 | `JWT_EXPIRE` | no | Token lifetime, default `7d` |
 | `GEMINI_API_KEY` | no | Enables Gemini advisories and chat; without it the template fallback is used |
-| `GEMINI_MODEL` | no | Default `gemini-3.5-flash` |
+| `GEMINI_MODEL` | no | Main model, default `gemini-3.5-flash-lite` |
+| `GEMINI_FALLBACK_MODELS` | no | Comma-separated models tried next, default `gemini-3.5-flash`; after them, usable models are discovered for the key |
+| `GEMINI_TIMEOUT_MS` | no | Total time budget for Gemini per request, default `15000` |
 
 ## Project history
 

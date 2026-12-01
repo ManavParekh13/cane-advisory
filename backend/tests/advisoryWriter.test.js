@@ -117,11 +117,31 @@ test('discovered models are text flash models, lite first, newest first', () => 
   ]);
 });
 
-test('an overloaded main model (503) falls through to a model discovered for the key', async () => {
+test('an overloaded main model (503) falls through to the configured fallback model', async () => {
   process.env.GEMINI_API_KEY = 'test-key';
   const r = rec(30);
   const { factory, calls } = fakeClient((req) => {
-    if (req.model === 'gemini-3.5-flash') throw Object.assign(new Error('503 UNAVAILABLE: model overloaded'), { status: 503 });
+    if (req.model === 'gemini-3.5-flash-lite') throw Object.assign(new Error('503 UNAVAILABLE: model overloaded'), { status: 503 });
+    return { text: `Irrigate tomorrow for ${r.duration} hours.` };
+  });
+  writer.setClientFactory(factory);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const out = await writer.writeIrrigationAdvisory(r, plot, 'en');
+    assert.equal(out.source, 'gemini');
+    assert.equal(out.model, 'gemini-3.5-flash');
+    assert.deepEqual(calls.map((c) => c.model), ['gemini-3.5-flash-lite', 'gemini-3.5-flash']);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test('when the configured models fail, a model discovered for the key is used', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  const r = rec(30);
+  const { factory, calls } = fakeClient((req) => {
+    if (req.model.startsWith('gemini-3.5')) throw Object.assign(new Error('503 UNAVAILABLE: model overloaded'), { status: 503 });
     return { text: `Irrigate tomorrow for ${r.duration} hours.` };
   }, AVAILABLE);
   writer.setClientFactory(factory);
@@ -130,8 +150,8 @@ test('an overloaded main model (503) falls through to a model discovered for the
   try {
     const out = await writer.writeIrrigationAdvisory(r, plot, 'en');
     assert.equal(out.source, 'gemini');
-    assert.equal(out.model, 'gemini-3.5-flash-lite');
-    assert.deepEqual(calls.map((c) => c.model), ['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
+    assert.equal(out.model, 'gemini-2.5-flash-lite');
+    assert.deepEqual(calls.map((c) => c.model), ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash-lite']);
   } finally {
     console.warn = warn;
   }
@@ -278,8 +298,7 @@ test('a wrong-script answer from the main model is retried on the next model', a
   process.env.GEMINI_API_KEY = 'test-key';
   const r = rec(30);
   const { factory, calls } = fakeClient(
-    (req) => ({ text: req.model === 'gemini-3.5-flash' ? `நாளை ${r.duration} மணி` : `ನಾಳೆ ${r.duration} ಗಂಟೆ ನೀರು ಕೊಡಿ.` }),
-    AVAILABLE
+    (req) => ({ text: req.model === 'gemini-3.5-flash-lite' ? `நாளை ${r.duration} மணி` : `ನಾಳೆ ${r.duration} ಗಂಟೆ ನೀರು ಕೊಡಿ.` })
   );
   writer.setClientFactory(factory);
   const warn = console.warn;
@@ -287,7 +306,7 @@ test('a wrong-script answer from the main model is retried on the next model', a
   try {
     const out = await writer.writeIrrigationAdvisory(r, plot, 'kn');
     assert.equal(out.source, 'gemini');
-    assert.equal(out.model, 'gemini-3.5-flash-lite');
+    assert.equal(out.model, 'gemini-3.5-flash');
     assert.equal(calls.length, 2);
   } finally {
     console.warn = warn;
