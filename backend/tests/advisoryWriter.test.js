@@ -15,7 +15,7 @@ const rec = (moisture, weather = dry) =>
   calculateIrrigationRecommendation({ plot, currentMoisture: moisture, weather });
 
 // A fake Gemini client that records the request and answers with `reply` (or throws / hangs).
-const fakeClient = (behaviour) => {
+const fakeClient = (behaviour, available) => {
   const calls = [];
   const factory = (apiKey) => ({
     apiKey,
@@ -23,11 +23,27 @@ const fakeClient = (behaviour) => {
       generateContent: async (req) => {
         calls.push(req);
         return behaviour(req);
-      }
+      },
+      ...(available && {
+        list: async () =>
+          (async function* () {
+            yield* available;
+          })()
+      })
     }
   });
   return { factory, calls };
 };
+
+const AVAILABLE = [
+  { name: 'models/gemini-3.5-flash', supportedActions: ['generateContent'] },
+  { name: 'models/gemini-3.5-flash-lite', supportedActions: ['generateContent'] },
+  { name: 'models/gemini-2.5-flash', supportedActions: ['generateContent'] },
+  { name: 'models/gemini-2.5-flash-lite', supportedActions: ['generateContent'] },
+  { name: 'models/gemini-3.5-flash-image', supportedActions: ['generateContent'] },
+  { name: 'models/gemini-3.5-flash-tts', supportedActions: ['generateContent'] },
+  { name: 'models/text-embedding-005', supportedActions: ['embedContent'] }
+];
 
 beforeEach(() => {
   delete process.env.GEMINI_API_KEY;
@@ -92,21 +108,30 @@ test('with a key, Gemini text is used and labelled as such', async () => {
   assert.ok(calls[0].config.systemInstruction.includes('never change it'));
 });
 
-test('an overloaded main model (503) falls through to the fallback model', async () => {
+test('discovered models are text flash models, lite first, newest first', () => {
+  assert.deepEqual(writer.pickDiscoveredModels(AVAILABLE), [
+    'gemini-3.5-flash-lite',
+    'gemini-2.5-flash-lite',
+    'gemini-3.5-flash',
+    'gemini-2.5-flash'
+  ]);
+});
+
+test('an overloaded main model (503) falls through to a model discovered for the key', async () => {
   process.env.GEMINI_API_KEY = 'test-key';
   const r = rec(30);
   const { factory, calls } = fakeClient((req) => {
     if (req.model === 'gemini-3.5-flash') throw Object.assign(new Error('503 UNAVAILABLE: model overloaded'), { status: 503 });
     return { text: `Irrigate tomorrow for ${r.duration} hours.` };
-  });
+  }, AVAILABLE);
   writer.setClientFactory(factory);
   const warn = console.warn;
   console.warn = () => {};
   try {
     const out = await writer.writeIrrigationAdvisory(r, plot, 'en');
     assert.equal(out.source, 'gemini');
-    assert.equal(out.model, 'gemini-flash-lite-latest');
-    assert.deepEqual(calls.map((c) => c.model), ['gemini-3.5-flash', 'gemini-flash-lite-latest']);
+    assert.equal(out.model, 'gemini-3.5-flash-lite');
+    assert.deepEqual(calls.map((c) => c.model), ['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
   } finally {
     console.warn = warn;
   }

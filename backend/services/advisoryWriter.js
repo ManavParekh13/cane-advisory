@@ -12,8 +12,9 @@ const { GoogleGenAI } = require('@google/genai');
 
 const LANGUAGES = { en: 'English', hi: 'Hindi', mr: 'Marathi', kn: 'Kannada' };
 const DEFAULT_MODEL = 'gemini-3.5-flash';
-// Tried in order when the main model is overloaded (503), rate-limited (429), missing or slow.
-const DEFAULT_FALLBACK_MODELS = 'gemini-flash-lite-latest';
+// Optional extra models (comma-separated) tried in order when the main model fails. If they
+// also fail, models the key can actually use are discovered with models.list() (below).
+const DEFAULT_FALLBACK_MODELS = '';
 const DEFAULT_TIMEOUT_MS = 15000; // total budget across all models
 const timeoutMs = () => Number(process.env.GEMINI_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
 const modelChain = () => [
@@ -33,6 +34,7 @@ const setClientFactory = (factory) => {
   clientFactory = factory || ((apiKey) => new GoogleGenAI({ apiKey }));
   cachedClient = null;
   cachedKey = null;
+  discovery = { at: 0, models: [] };
 };
 
 const getClient = () => {
@@ -84,9 +86,58 @@ const callModel = async (client, model, { prompt, systemInstruction, maxOutputTo
   }
 };
 
+// ---- Model discovery -------------------------------------------------------------------
+// Model names change and some are overloaded on the free tier, so as a last resort we ask
+// the API which models this key can use, and pick text "flash" models (lite first: faster
+// and less often overloaded). Cached per server instance for an hour.
+const DISCOVERY_TTL_MS = 60 * 60 * 1000;
+const MAX_DISCOVERED = 2;
+let discovery = { at: 0, models: [] };
+
+const EXCLUDE = /(image|tts|audio|live|embed|vision|robotics|computer|native|exp)/i;
+
+/** Picks usable text models from a models.list() result. Exported for tests. */
+const pickDiscoveredModels = (models) =>
+  models
+    .filter((m) => m && m.name)
+    .filter((m) => !m.supportedActions || m.supportedActions.includes('generateContent'))
+    .map((m) => m.name.replace(/^models\//, ''))
+    .filter((name) => /flash/i.test(name) && !EXCLUDE.test(name))
+    .sort((a, b) => {
+      const score = (n) => (/lite/i.test(n) ? 2 : 0) + (/preview/i.test(n) ? -1 : 0);
+      const version = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+      return score(b) - score(a) || version(b) - version(a) || a.localeCompare(b);
+    });
+
+const discoverModels = async (client, ms) => {
+  if (Date.now() - discovery.at < DISCOVERY_TTL_MS) return discovery.models;
+  const found = [];
+  try {
+    await Promise.race([
+      (async () => {
+        const pager = await client.models.list();
+        for await (const m of pager) {
+          found.push(m);
+          if (found.length >= 300) break;
+        }
+      })(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('model discovery timed out')), ms).unref?.())
+    ]);
+  } catch (err) {
+    console.warn('[Gemini] model discovery failed:', String(err.message).slice(0, 200));
+  }
+  discovery = { at: Date.now(), models: pickDiscoveredModels(found) };
+  return discovery.models;
+};
+
+const resetDiscovery = () => {
+  discovery = { at: 0, models: [] };
+};
+
 /**
- * Asks Gemini, trying the main model and then each fallback model, within one total time
- * budget (the main model gets half of it when fallbacks exist).
+ * Asks Gemini, trying the main model, then any configured fallback models, then models
+ * discovered for this key, within one total time budget (each attempt gets at most half
+ * of what is left, except the last).
  * Returns { text, model, reason }: on success text is set and model says which one answered;
  * on failure text is null and reason is the last failure
  * ('not-configured' | 'timeout' | 'api-error-<status>' | 'api-error' | 'empty-response').
@@ -97,12 +148,13 @@ const generateDetailed = async ({ prompt, systemInstruction, maxOutputTokens = 1
   const models = modelChain();
   const deadline = Date.now() + timeoutMs();
   let reason = 'api-error';
+  let discovered = false;
   for (let i = 0; i < models.length; i++) {
-    const remaining = deadline - Date.now();
-    // Always try the main model; only skip fallbacks when too little time is left.
+    let remaining = deadline - Date.now();
+    // Always try the main model; only skip later ones when too little time is left.
     if (i > 0 && remaining < 500) break;
     const isLast = i === models.length - 1;
-    const budget = isLast ? remaining : Math.floor(remaining / 2);
+    const budget = isLast && discovered ? remaining : Math.floor(remaining / 2);
     try {
       const text = await callModel(client, models[i], { prompt, systemInstruction, maxOutputTokens }, budget);
       if (text) return { text, model: models[i], reason: null };
@@ -110,8 +162,20 @@ const generateDetailed = async ({ prompt, systemInstruction, maxOutputTokens = 1
     } catch (err) {
       reason = reasonFor(err);
     }
-    console.warn(`[Gemini] ${models[i]} failed (${reason})${isLast ? '; using rule-based text' : '; trying next model'}`);
+    console.warn(`[Gemini] ${models[i]} failed (${reason})`);
+    // After the configured models, add up to two discovered ones (once).
+    if (isLast && !discovered) {
+      discovered = true;
+      remaining = deadline - Date.now();
+      if (remaining >= 1000) {
+        const extra = (await discoverModels(client, Math.min(3000, remaining / 3)))
+          .filter((m) => !models.includes(m))
+          .slice(0, MAX_DISCOVERED);
+        models.push(...extra);
+      }
+    }
   }
+  console.warn('[Gemini] all models failed; using rule-based text');
   return { text: null, model: null, reason };
 };
 
@@ -261,6 +325,8 @@ const writeChatAnswer = async (ctx) =>
 
 module.exports = {
   LANGUAGES,
+  pickDiscoveredModels,
+  resetDiscovery,
   isGeminiConfigured,
   setClientFactory,
   decisionOf,
