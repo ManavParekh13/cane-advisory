@@ -33,11 +33,15 @@ Legend: ✅ real · 🟡 partial · 🧪 simulated · ❌ not built
 | Demo farms and users | 🧪 demo data | Seeded so visitors can try every feature |
 | Health check | ✅ real | `GET /api/health` runs a real database read and reports the version and deployed commit |
 | CI | ✅ real | GitHub Actions: backend tests, frontend tests and the production build on every push |
-| Deployment | ✅ real | Live on Vercel (Hobby) with MongoDB Atlas M0, API in Mumbai (`bom1`). Smoke-tested: pages, health, live news, register/login, farm, plot, advisories in Hindi and Marathi, chat, analytics, cross-user access blocked. See [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Uptime check | ✅ real | Daily GitHub Actions job (`uptime.yml`) checks the site and `/api/health` (database included); GitHub emails on failure. Runs until 2027-01-05, then stops by itself |
+| Deployment | ✅ real | Live on Vercel (Hobby) with MongoDB Atlas M0, API in Mumbai (`bom1`). Smoke-tested: pages, health, live news, register/login, farm, plot, Gemini advisories in all four languages, chat, analytics, cross-user access blocked. See [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Input validation | 🟡 partial | zod validation on auth, farms, plots, recommendation generation and chat. Sensor readings, irrigation logs, alert broadcasts and user updates are not validated yet |
 
 ## Screenshots
 
-| AI advisory (Marathi, rule-based fallback) | Live news |
+Taken on the live site.
+
+| AI advisory (Marathi, written by Gemini) | Live news |
 |---|---|
 | ![Advisory](docs/screenshots/advisory.png) | ![News](docs/screenshots/news.png) |
 | **Dashboard** | **Analytics** |
@@ -58,10 +62,42 @@ flowchart LR
   F --> L[Irrigation log] --> N[Analytics]
 ```
 
-**The engine decides; the AI explains.** The engine compares root-zone moisture with targets for the crop stage and
-soil type and checks the rain forecast. If heavy rain is likely it postpones irrigation; otherwise it computes pump
-hours and litres for the plot area. Gemini only rewrites that decision in plain language. Only agronomic values are
-sent to Gemini (crop stage, area, soil, moisture, rain probability, the decision), never names, emails or plot names.
+**The engine decides; the AI explains.** Gemini only rewrites the engine's decision in plain language. Only agronomic
+values are sent to Gemini (crop stage, area, soil, moisture, rain probability, the decision), never names, emails or
+plot names.
+
+### How the irrigation engine decides
+
+`backend/services/irrigationEngine.js` is a set of fixed agronomic rules (not machine learning), so every decision can
+be traced and is covered by unit tests.
+
+**Inputs:** latest root-zone soil moisture (%), plot area (acres), crop stage, soil type, and the forecast's air
+temperature, humidity, rain probability and expected rainfall. (Soil temperature and evapotranspiration are shown to
+the farmer but do not change the decision.)
+
+**Rules**, checked in this order. The first one that matches decides:
+
+| Condition | Decision | When | Pump hours (before limits) | Litres |
+|---|---|---|---|---|
+| Rain probability ≥ 70% **or** expected rain ≥ 15 mm | Postpone (rain will do it) | review in 3 days | 0 | 0 |
+| Soil moisture ≥ 48% | No irrigation needed | review in 4 days | 0 | 0 |
+| Soil moisture < 26% | Critical deficit: irrigate today | today, 06:00 AM or 05:00 PM | 2.5 × Kc × heat × soil, kept between 1.5 and 4.5 | area × hours × 2,400 |
+| Soil moisture < 36% | Irrigate tomorrow | tomorrow, 06:00 AM | 2.0 × Kc × heat × soil, kept between 1.0 and 3.5 | area × hours × 2,200 |
+| Otherwise (36–48%) | Light maintenance | in 2 days, 06:30 AM | 1.5 × Kc × soil, at least 0.5 | area × hours × 2,000 |
+
+**Multipliers:**
+- **Kc (crop stage):** Germination 0.55, Tillering 0.85, Grand Growth 1.25, Maturation 0.60.
+- **Soil:** sandy 0.8, clay or black soil 1.15, others 1.0.
+- **Heat:** starts at 1.0; +0.2 above 35 °C, +0.15 below 40% humidity, −0.1 above 80% humidity.
+
+**Outputs:** decision, urgency (Immediate / High / Normal / Not Required), date and time, pump hours, litres,
+water-stress probability (92% at or below the soil's wilting point, falling as moisture rises), yield-loss risk,
+and the list of reasons shown on the card.
+
+**Worked example (from the live site):** Grand Growth plot, 2.8 acres, black soil, 27.3% moisture, 10% rain
+probability. 27.3% is below 36%, so the decision is *irrigate tomorrow at 06:00*: 2.0 × 1.25 × 1.0 × 1.15 = **2.9 h**,
+and 2.8 × 2.9 × 2,200 = **17,864 L**. Gemini then writes that as two sentences in the farmer's language and must
+repeat the 2.9 hours, or the template is used instead.
 
 ## Tech stack
 
@@ -113,8 +149,9 @@ These are public demo accounts on demo data. The login page has one-click button
 
 ## API overview
 
-All bodies are validated (invalid input returns `400` with `{ errors: [{ field, message }] }`). Farmers can only
-access their own farms, plots, recommendations and chats (`403` otherwise).
+Auth, farm, plot, recommendation-generation and chat bodies are validated (invalid input returns `400` with
+`{ errors: [{ field, message }] }`); the other write endpoints are not yet. Farmers can only access their own farms,
+plots, recommendations, chats, sensor readings, irrigation logs and alerts (`403`/`404` otherwise).
 
 | Area | Endpoints |
 |---|---|

@@ -1,10 +1,10 @@
-# CLAUDE.md — smartsugar
+# CLAUDE.md — Cane Advisory
 
 You are helping Manav Parekh finish this repo so it is **tested, working, complete, deployed and live**. It's a portfolio project for full-stack roles.
 
-**What this is:** an AI-driven precision irrigation advisory system for sugarcane. `backend/` is Express + Mongoose + JWT with an irrigation engine and an assistant; `api/` plus `vercel.json` adapt it for Vercel serverless; `frontend/` is Vite + React. `DEPLOYMENT.md` describes **MongoDB Atlas M0 + Vercel**.
+**What this is:** Cane Advisory, an AI irrigation advisory system for sugarcane (the merge of the earlier SmartSugar app and the DIM Lab "Cane Advisory" prototype). `backend/` is Express + Mongoose + JWT with the irrigation engine, a Gemini advisory layer (`services/advisoryWriter.js`, rule-based fallback), live news (`services/newsService.js`) and analytics; `api/` plus `vercel.json` adapt it for Vercel serverless; `frontend/` is Vite + React with the dark theme in `tailwind.config.js`. `DEPLOYMENT.md` describes **MongoDB Atlas M0 + Vercel**.
 
-**Known state (1 Dec 2026):** backend `npm test` passes **20/20** (irrigation engine and assistant unit tests); the frontend builds but has one **947 kB JS chunk** (Vite warns about chunks over 500 kB). CI is green. **Not deployed yet.**
+**Known state (1 Dec 2026):** Sprints 0–3 are complete. Live at https://cane-advisory.vercel.app (Vercel project `cane-advisory`, functions in `bom1`, deploys on every push to `main`); database `cane_advisory` on Atlas Cluster0 with the least-privilege user `cane-advisory-app`; `GEMINI_API_KEY` set in Vercel (main model `gemini-3.5-flash-lite`). CI and the daily `uptime.yml` check are green. Backend 132 tests, frontend 23 tests. Sensors and weather are simulated (see the README status table). The old `smartsugar`, `Dim_Lab` and `cane-advisory-prototype` repos are archived.
 
 ## Sprints
 
