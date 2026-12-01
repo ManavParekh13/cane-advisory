@@ -89,8 +89,19 @@ const updatePlot = z.object(plotFields).partial();
 
 // ---- Recommendations ----
 
+const language = oneOf('Language', enumOf(User, 'preferredLanguage'));
+
 const generateRecommendation = z.object({
-  plotId: objectId('Plot')
+  plotId: objectId('Plot'),
+  language: language.optional()
+});
+
+// ---- Assistant ----
+
+const chat = z.object({
+  message: requiredText('Message', 1000),
+  language: language.optional(),
+  plotId: objectId('Plot').optional()
 });
 
 module.exports = {
@@ -100,5 +111,6 @@ module.exports = {
   updateFarm,
   createPlot,
   updatePlot,
-  generateRecommendation
+  generateRecommendation,
+  chat
 };

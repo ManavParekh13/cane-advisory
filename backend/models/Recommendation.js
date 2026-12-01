@@ -61,6 +61,21 @@ const recommendationSchema = new mongoose.Schema(
       type: [String],
       default: []
     },
+    // Farmer-facing advisory written by the Generative AI layer (or its rule-based fallback).
+    advisoryText: {
+      type: String,
+      default: ''
+    },
+    advisoryLanguage: {
+      type: String,
+      enum: ['en', 'hi', 'mr', 'kn'],
+      default: 'en'
+    },
+    advisorySource: {
+      type: String,
+      enum: ['gemini', 'rule-based'],
+      default: 'rule-based'
+    },
     status: {
       type: String,
       enum: ['Pending', 'Accepted', 'Rejected', 'Completed'],

@@ -1,0 +1,218 @@
+/**
+ * Generative AI advisory layer.
+ *
+ * The irrigation engine decides the numbers (hours, litres, timing, urgency). This layer
+ * only turns that decision into a short advisory in the farmer's language:
+ *   - Gemini writes it when GEMINI_API_KEY is set and the call succeeds in time;
+ *   - otherwise hand-written templates in all four languages are used (source "rule-based").
+ * Gemini never changes the decision, and only agronomic numbers are sent to it
+ * (no names, emails or plot names).
+ */
+const { GoogleGenAI } = require('@google/genai');
+
+const LANGUAGES = { en: 'English', hi: 'Hindi', mr: 'Marathi', kn: 'Kannada' };
+const DEFAULT_MODEL = 'gemini-3.5-flash';
+const TIMEOUT_MS = 7000;
+
+let clientFactory = (apiKey) => new GoogleGenAI({ apiKey });
+let cachedClient = null;
+let cachedKey = null;
+
+// Tests inject a fake client factory; pass null to restore the real one.
+const setClientFactory = (factory) => {
+  clientFactory = factory || ((apiKey) => new GoogleGenAI({ apiKey }));
+  cachedClient = null;
+  cachedKey = null;
+};
+
+const getClient = () => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  if (!cachedClient || cachedKey !== apiKey) {
+    cachedClient = clientFactory(apiKey);
+    cachedKey = apiKey;
+  }
+  return cachedClient;
+};
+
+const isGeminiConfigured = () => Boolean(process.env.GEMINI_API_KEY);
+const normalizeLanguage = (lang) => (LANGUAGES[lang] ? lang : 'en');
+
+const cleanText = (text) =>
+  String(text || '')
+    .replace(/[*#_`>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Calls Gemini with a hard timeout. Returns cleaned text, or null on any failure. */
+const generate = async ({ prompt, systemInstruction, maxOutputTokens = 1024 }) => {
+  const client = getClient();
+  if (!client) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const response = await Promise.race([
+      client.models.generateContent({
+        model: process.env.GEMINI_MODEL || DEFAULT_MODEL,
+        contents: prompt,
+        config: { systemInstruction, maxOutputTokens, temperature: 0.4, abortSignal: controller.signal }
+      }),
+      new Promise((_, reject) =>
+        controller.signal.addEventListener('abort', () => reject(new Error(`Gemini timed out after ${TIMEOUT_MS} ms`)))
+      )
+    ]);
+    const text = cleanText(response && response.text);
+    return text || null;
+  } catch (err) {
+    console.warn('[Gemini] falling back to rule-based text:', err.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Irrigation advisory
+// ---------------------------------------------------------------------------
+
+/** Maps an engine result to one of five decisions the templates (and the prompt) use. */
+const decisionOf = (rec) => {
+  if (rec.urgency === 'Not Required') return /postpone/i.test(rec.actionTitle || '') ? 'postpone_rain' : 'not_needed';
+  if (rec.urgency === 'Immediate') return 'irrigate_today';
+  if (rec.urgency === 'High') return 'irrigate_tomorrow';
+  return 'maintenance';
+};
+
+const STAGE_NAMES = {
+  en: { Germination: 'germination', Tillering: 'tillering', 'Grand Growth': 'grand growth', Maturation: 'maturation' },
+  hi: { Germination: 'अंकुरण', Tillering: 'कल्ले निकलने', 'Grand Growth': 'तीव्र वृद्धि', Maturation: 'परिपक्वता' },
+  mr: { Germination: 'उगवण', Tillering: 'फुटवे', 'Grand Growth': 'जोमदार वाढ', Maturation: 'पक्वता' },
+  kn: { Germination: 'ಮೊಳಕೆ', Tillering: 'ಕವಲೊಡೆಯುವ', 'Grand Growth': 'ತೀವ್ರ ಬೆಳವಣಿಗೆ', Maturation: 'ಪಕ್ವತೆ' }
+};
+
+const stageKey = (cropStage) => String(cropStage || 'Grand Growth').split(' (')[0];
+
+// Templates adapted from the Cane Advisory (DIM Lab) fallback texts, but driven by the
+// engine's decision so the words always match the numbers shown next to them.
+const TEMPLATES = {
+  en: {
+    irrigate_today: 'Irrigate today for about {hours} hours ({litres} litres), early morning or evening. Soil moisture is critically low at {moisture}% for the {stage} stage, and little rain is expected ({rain}%).',
+    irrigate_tomorrow: 'Irrigate tomorrow at {time} for about {hours} hours ({litres} litres). Soil moisture is {moisture}%, below the comfortable range for the {stage} stage.',
+    maintenance: 'A light irrigation of about {hours} hours ({litres} litres) tomorrow at {time} will keep the crop comfortable. Soil moisture is {moisture}%, which is adequate for the {stage} stage.',
+    postpone_rain: 'Hold off on irrigation: rain is likely ({rain}%) and soil moisture ({moisture}%) can carry the crop until then. Pumping now would waste water and power and could waterlog the roots.',
+    not_needed: 'No irrigation is needed right now. Soil moisture is {moisture}%, which is enough for the {stage} stage; check the sensors again in about two days.'
+  },
+  hi: {
+    irrigate_today: 'आज सुबह या शाम लगभग {hours} घंटे ({litres} लीटर) सिंचाई करें। {stage} चरण के लिए मिट्टी की नमी बहुत कम ({moisture}%) है और बारिश की संभावना कम ({rain}%) है।',
+    irrigate_tomorrow: 'कल {time} बजे लगभग {hours} घंटे ({litres} लीटर) सिंचाई करें। मिट्टी की नमी {moisture}% है, जो {stage} चरण के लिए कम है।',
+    maintenance: 'कल {time} बजे लगभग {hours} घंटे ({litres} लीटर) की हल्की सिंचाई करें। मिट्टी की नमी {moisture}% है, जो {stage} चरण के लिए पर्याप्त है।',
+    postpone_rain: 'अभी सिंचाई न करें: बारिश की संभावना {rain}% है और मिट्टी की नमी ({moisture}%) तब तक फसल के लिए पर्याप्त है। अभी पानी देने से पानी और बिजली बर्बाद होगी और जड़ों में पानी भर सकता है।',
+    not_needed: 'अभी सिंचाई की जरूरत नहीं है। मिट्टी की नमी {moisture}% है, जो {stage} चरण के लिए पर्याप्त है; लगभग दो दिन बाद सेंसर फिर देखें।'
+  },
+  mr: {
+    irrigate_today: 'आज सकाळी किंवा संध्याकाळी सुमारे {hours} तास ({litres} लिटर) पाणी द्या. {stage} टप्प्यासाठी मातीतील ओलावा खूप कमी ({moisture}%) आहे आणि पावसाची शक्यता कमी ({rain}%) आहे.',
+    irrigate_tomorrow: 'उद्या {time} वाजता सुमारे {hours} तास ({litres} लिटर) पाणी द्या. मातीतील ओलावा {moisture}% आहे, जो {stage} टप्प्यासाठी कमी आहे.',
+    maintenance: 'उद्या {time} वाजता सुमारे {hours} तास ({litres} लिटर) हलके पाणी द्या. मातीतील ओलावा {moisture}% आहे, जो {stage} टप्प्यासाठी पुरेसा आहे.',
+    postpone_rain: 'सध्या पाणी देऊ नका: पावसाची शक्यता {rain}% आहे आणि मातीतील ओलावा ({moisture}%) तोपर्यंत पुरेसा आहे. आत्ता पाणी दिल्यास पाणी व वीज वाया जाईल आणि मुळांभोवती पाणी साचू शकते.',
+    not_needed: 'सध्या पाणी देण्याची गरज नाही. मातीतील ओलावा {moisture}% आहे, जो {stage} टप्प्यासाठी पुरेसा आहे; सुमारे दोन दिवसांनी सेन्सर पुन्हा तपासा.'
+  },
+  kn: {
+    irrigate_today: 'ಇಂದು ಬೆಳಿಗ್ಗೆ ಅಥವಾ ಸಂಜೆ ಸುಮಾರು {hours} ಗಂಟೆ ({litres} ಲೀಟರ್) ನೀರು ಕೊಡಿ. {stage} ಹಂತಕ್ಕೆ ಮಣ್ಣಿನ ತೇವಾಂಶ ತುಂಬಾ ಕಡಿಮೆ ({moisture}%) ಇದೆ ಮತ್ತು ಮಳೆಯ ಸಾಧ್ಯತೆ ಕಡಿಮೆ ({rain}%).',
+    irrigate_tomorrow: 'ನಾಳೆ {time} ಕ್ಕೆ ಸುಮಾರು {hours} ಗಂಟೆ ({litres} ಲೀಟರ್) ನೀರು ಕೊಡಿ. ಮಣ್ಣಿನ ತೇವಾಂಶ {moisture}% ಇದೆ, ಇದು {stage} ಹಂತಕ್ಕೆ ಕಡಿಮೆ.',
+    maintenance: 'ನಾಳೆ {time} ಕ್ಕೆ ಸುಮಾರು {hours} ಗಂಟೆ ({litres} ಲೀಟರ್) ಲಘು ನೀರಾವರಿ ಮಾಡಿ. ಮಣ್ಣಿನ ತೇವಾಂಶ {moisture}% ಇದೆ, ಇದು {stage} ಹಂತಕ್ಕೆ ಸಾಕು.',
+    postpone_rain: 'ಈಗ ನೀರು ಕೊಡಬೇಡಿ: ಮಳೆಯ ಸಾಧ್ಯತೆ {rain}% ಇದೆ ಮತ್ತು ಮಣ್ಣಿನ ತೇವಾಂಶ ({moisture}%) ಅಲ್ಲಿಯವರೆಗೆ ಸಾಕು. ಈಗ ನೀರು ಕೊಟ್ಟರೆ ನೀರು ಮತ್ತು ವಿದ್ಯುತ್ ವ್ಯರ್ಥವಾಗುತ್ತದೆ ಮತ್ತು ಬೇರುಗಳ ಬಳಿ ನೀರು ನಿಲ್ಲಬಹುದು.',
+    not_needed: 'ಸದ್ಯಕ್ಕೆ ನೀರಿನ ಅಗತ್ಯವಿಲ್ಲ. ಮಣ್ಣಿನ ತೇವಾಂಶ {moisture}% ಇದೆ, ಇದು {stage} ಹಂತಕ್ಕೆ ಸಾಕು; ಸುಮಾರು ಎರಡು ದಿನಗಳ ನಂತರ ಸೆನ್ಸರ್ ಮತ್ತೆ ನೋಡಿ.'
+  }
+};
+
+const templateValues = (rec, plot, lang) => {
+  const stage = stageKey(plot && plot.cropStage);
+  return {
+    hours: rec.duration,
+    litres: Number(rec.waterRequirement || 0).toLocaleString('en-IN'),
+    moisture: rec.soilMoisture,
+    rain: rec.rainProbability ?? 0,
+    time: String(rec.recommendedTime || '06:00 AM').split(' or ')[0],
+    stage: (STAGE_NAMES[lang] && STAGE_NAMES[lang][stage]) || stage
+  };
+};
+
+const fill = (template, values) => template.replace(/\{(\w+)\}/g, (_, k) => String(values[k] ?? ''));
+
+const ruleBasedAdvisory = (rec, plot, language = 'en') => {
+  const lang = normalizeLanguage(language);
+  return fill(TEMPLATES[lang][decisionOf(rec)], templateValues(rec, plot, lang));
+};
+
+const ADVISORY_SYSTEM = [
+  'You write irrigation advisories for sugarcane farmers in India.',
+  'An agronomic engine has already made the decision; never change it, never add new numbers, never contradict it.',
+  'Write exactly two short sentences in plain language a farmer understands, in the requested language and its native script.',
+  'Use the exact figures given for hours and litres. No markdown, no bullet points, no greeting, no preamble.'
+].join(' ');
+
+/** Builds the Gemini prompt. Only agronomic values go in: no user, farm or plot names. */
+const buildAdvisoryPrompt = (rec, plot, language) => {
+  const lang = normalizeLanguage(language);
+  const v = templateValues(rec, plot, 'en');
+  return [
+    `Language: ${LANGUAGES[lang]}`,
+    `Decision: ${decisionOf(rec).replace(/_/g, ' ')} (${rec.actionTitle})`,
+    `Irrigation: ${rec.duration} hours, ${v.litres} litres, at ${v.time}`,
+    `Crop: sugarcane, ${v.stage} stage, ${plot && plot.area ? plot.area : '?'} acres, ${plot && plot.soilType ? plot.soilType : 'unknown'} soil`,
+    `Soil moisture: ${rec.soilMoisture}%  Rain probability: ${v.rain}%`,
+    `Engine reasoning: ${(rec.factors || []).join('; ')}`
+  ].join('\n');
+};
+
+/**
+ * Returns { text, source: 'gemini' | 'rule-based', language }.
+ * Gemini text is rejected (falls back) if it omits the irrigation hours, so a reworded
+ * advisory can never silently contradict the engine.
+ */
+const writeIrrigationAdvisory = async (rec, plot, language = 'en') => {
+  const lang = normalizeLanguage(language);
+  const text = await generate({ prompt: buildAdvisoryPrompt(rec, plot, lang), systemInstruction: ADVISORY_SYSTEM });
+  const mentionsHours = rec.duration > 0 ? Boolean(text && text.includes(String(rec.duration))) : true;
+  if (text && mentionsHours) return { text, source: 'gemini', language: lang };
+  return { text: ruleBasedAdvisory(rec, plot, lang), source: 'rule-based', language: lang };
+};
+
+// ---------------------------------------------------------------------------
+// Assistant chat
+// ---------------------------------------------------------------------------
+
+const CHAT_SYSTEM = [
+  'You are Cane Advisory, an assistant for sugarcane irrigation and crop care in India.',
+  'Answer in the requested language and its native script, in at most three short sentences, in plain words.',
+  'Ground every answer in the field data provided; if the data does not answer the question, say so.',
+  'Only help with sugarcane farming, irrigation, weather and crop care; politely decline anything else.',
+  'Never invent sensor readings, prices, subsidies or news. No markdown.'
+].join(' ');
+
+const buildChatPrompt = ({ message, language, plot, latestMoisture, weather }) => {
+  const lang = normalizeLanguage(language);
+  return [
+    `Language: ${LANGUAGES[lang]}`,
+    'Field data:',
+    `- Crop stage: ${plot ? stageKey(plot.cropStage) : 'unknown'}; area: ${plot && plot.area ? plot.area + ' acres' : 'unknown'}; soil: ${plot && plot.soilType ? plot.soilType : 'unknown'}`,
+    `- Latest soil moisture: ${latestMoisture ?? 'unknown'}%`,
+    `- Weather: ${weather ? `${weather.temperature}°C, humidity ${weather.humidity}%, rain probability ${weather.rainProbability}%` : 'unknown'}`,
+    `Farmer's question: ${String(message).slice(0, 1000)}`
+  ].join('\n');
+};
+
+/** Returns Gemini's answer, or null so the caller can use its rule-based assistant. */
+const writeChatAnswer = async (ctx) => generate({ prompt: buildChatPrompt(ctx), systemInstruction: CHAT_SYSTEM, maxOutputTokens: 1024 });
+
+module.exports = {
+  LANGUAGES,
+  isGeminiConfigured,
+  setClientFactory,
+  decisionOf,
+  ruleBasedAdvisory,
+  buildAdvisoryPrompt,
+  writeIrrigationAdvisory,
+  buildChatPrompt,
+  writeChatAnswer
+};

@@ -1,0 +1,158 @@
+const { test, beforeEach, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const writer = require('../services/advisoryWriter');
+const { calculateIrrigationRecommendation } = require('../services/irrigationEngine');
+
+const plot = {
+  _id: 'p1',
+  plotName: 'Patil family north field',
+  area: 2,
+  cropStage: 'Grand Growth (100-270d)',
+  soilType: 'Black Soil (Clay Loam)'
+};
+const dry = { temperature: 31, humidity: 60, rainProbability: 10, rainfall: 0 };
+const rec = (moisture, weather = dry) =>
+  calculateIrrigationRecommendation({ plot, currentMoisture: moisture, weather });
+
+// A fake Gemini client that records the request and answers with `reply` (or throws / hangs).
+const fakeClient = (behaviour) => {
+  const calls = [];
+  const factory = (apiKey) => ({
+    apiKey,
+    models: {
+      generateContent: async (req) => {
+        calls.push(req);
+        return behaviour(req);
+      }
+    }
+  });
+  return { factory, calls };
+};
+
+beforeEach(() => {
+  delete process.env.GEMINI_API_KEY;
+  writer.setClientFactory(null);
+});
+afterEach(() => {
+  delete process.env.GEMINI_API_KEY;
+  writer.setClientFactory(null);
+});
+
+test('decisionOf maps every engine outcome to a template decision', () => {
+  assert.equal(writer.decisionOf(rec(18)), 'irrigate_today');
+  assert.equal(writer.decisionOf(rec(30)), 'irrigate_tomorrow');
+  assert.equal(writer.decisionOf(rec(40)), 'maintenance');
+  assert.equal(writer.decisionOf(rec(50)), 'not_needed');
+  assert.equal(writer.decisionOf(rec(20, { ...dry, rainProbability: 80 })), 'postpone_rain');
+});
+
+test('without GEMINI_API_KEY the rule-based advisory is used and matches the engine numbers', async () => {
+  const r = rec(18);
+  const out = await writer.writeIrrigationAdvisory(r, plot, 'en');
+  assert.equal(out.source, 'rule-based');
+  assert.equal(out.language, 'en');
+  assert.ok(out.text.includes(String(r.duration)), 'mentions the engine hours');
+  assert.ok(out.text.includes(r.waterRequirement.toLocaleString('en-IN')), 'mentions the engine litres');
+  assert.match(out.text, /^Irrigate today/);
+});
+
+test('rule-based advisories exist for all four languages and every decision', () => {
+  const cases = [rec(18), rec(30), rec(40), rec(50), rec(20, { ...dry, rainProbability: 80 })];
+  const scripts = { en: /[A-Za-z]/, hi: /[ऀ-ॿ]/, mr: /[ऀ-ॿ]/, kn: /[ಀ-೿]/ };
+  for (const [lang, script] of Object.entries(scripts)) {
+    for (const r of cases) {
+      const text = writer.ruleBasedAdvisory(r, plot, lang);
+      assert.match(text, script, `${lang} uses its script`);
+      assert.doesNotMatch(text, /\{\w+\}/, `${lang} has no unfilled placeholders`);
+    }
+  }
+});
+
+test('an unknown language falls back to English', async () => {
+  const out = await writer.writeIrrigationAdvisory(rec(30), plot, 'fr');
+  assert.equal(out.language, 'en');
+});
+
+test('with a key, Gemini text is used and labelled as such', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  const r = rec(30);
+  const { factory, calls } = fakeClient(() => ({
+    text: `**Irrigate tomorrow** for ${r.duration} hours. Your soil is drying out.`
+  }));
+  writer.setClientFactory(factory);
+
+  const out = await writer.writeIrrigationAdvisory(r, plot, 'mr');
+  assert.equal(out.source, 'gemini');
+  assert.equal(out.language, 'mr');
+  assert.equal(out.text, `Irrigate tomorrow for ${r.duration} hours. Your soil is drying out.`, 'markdown stripped');
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].contents, /Language: Marathi/);
+  assert.ok(calls[0].config.systemInstruction.includes('never change it'));
+});
+
+test('the Gemini prompt contains agronomic values but no plot, farm or user names', () => {
+  const prompt = writer.buildAdvisoryPrompt(rec(30), plot, 'en');
+  assert.match(prompt, /Soil moisture: 30%/);
+  assert.match(prompt, /2 acres/);
+  assert.doesNotMatch(prompt, /Patil/);
+  const chatPrompt = writer.buildChatPrompt({
+    message: 'Should I water?',
+    language: 'hi',
+    plot,
+    latestMoisture: 30,
+    weather: dry,
+    user: { name: 'Asha Patil', email: 'asha@example.com' }
+  });
+  assert.doesNotMatch(chatPrompt, /Patil|asha@example\.com/);
+  assert.match(chatPrompt, /Language: Hindi/);
+});
+
+test('Gemini text that drops the engine hours is rejected in favour of the rule-based advisory', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  writer.setClientFactory(fakeClient(() => ({ text: 'Water your field soon for a few hours.' })).factory);
+  const out = await writer.writeIrrigationAdvisory(rec(30), plot, 'en');
+  assert.equal(out.source, 'rule-based');
+});
+
+test('a Gemini error falls back to the rule-based advisory', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  writer.setClientFactory(fakeClient(() => {
+    throw new Error('429 RESOURCE_EXHAUSTED');
+  }).factory);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const out = await writer.writeIrrigationAdvisory(rec(30), plot, 'kn');
+    assert.equal(out.source, 'rule-based');
+    assert.match(out.text, /[ಀ-೿]/);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test('an empty Gemini answer falls back to the rule-based advisory', async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  writer.setClientFactory(fakeClient(() => ({ text: '   ' })).factory);
+  const out = await writer.writeIrrigationAdvisory(rec(50), plot, 'en');
+  assert.equal(out.source, 'rule-based');
+});
+
+test('a hanging Gemini call times out and falls back', { timeout: 15000 }, async () => {
+  process.env.GEMINI_API_KEY = 'test-key';
+  writer.setClientFactory(fakeClient(() => new Promise(() => {})).factory);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const started = Date.now();
+    const out = await writer.writeIrrigationAdvisory(rec(30), plot, 'en');
+    assert.equal(out.source, 'rule-based');
+    assert.ok(Date.now() - started < 9000, 'gives up within the timeout');
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test('chat answers return null without a key so the caller can use the keyword assistant', async () => {
+  const answer = await writer.writeChatAnswer({ message: 'When should I irrigate?', language: 'en', plot, latestMoisture: 30, weather: dry });
+  assert.equal(answer, null);
+});

@@ -7,6 +7,7 @@ const Irrigation = require('../models/Irrigation');
 const Alert = require('../models/Alert');
 const { calculateIrrigationRecommendation } = require('../services/irrigationEngine');
 const { canAccessPlot } = require('../utils/ownership');
+const { writeIrrigationAdvisory } = require('../services/advisoryWriter');
 
 // @desc    Get recommendations (filtered by user plots if farmer)
 // @route   GET /api/recommendations
@@ -74,10 +75,7 @@ exports.getRecommendationsByPlot = async (req, res, next) => {
 exports.generateRecommendation = async (req, res, next) => {
   try {
     const { plotId } = req.body;
-
-    if (!plotId) {
-      return res.status(400).json({ success: false, message: 'Please provide plotId' });
-    }
+    const language = req.body.language || req.user.preferredLanguage || 'en';
 
     const plot = await Plot.findById(plotId).populate('farmId');
     if (!plot) {
@@ -126,13 +124,20 @@ exports.generateRecommendation = async (req, res, next) => {
       lastIrrigationDate: lastIrrigation ? lastIrrigation.scheduledDate : null
     });
 
-    // 6. Save to MongoDB
+    // 6. Generative AI layer: turn the engine's decision into a farmer-language advisory
+    //    (Gemini when configured, otherwise the rule-based templates).
+    const advisory = await writeIrrigationAdvisory(recommendationResult, plot, language);
+
+    // 7. Save to MongoDB
     const newRecommendation = await AIRecommendation.create({
       ...recommendationResult,
+      advisoryText: advisory.text,
+      advisoryLanguage: advisory.language,
+      advisorySource: advisory.source,
       status: 'Pending'
     });
 
-    // 7. Create Alert if water stress is high
+    // 8. Create Alert if water stress is high
     if (newRecommendation.waterStressProbability > 60) {
       await Alert.create({
         userId: req.user.id,

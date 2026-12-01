@@ -4,22 +4,27 @@ const Farm = require('../models/Farm');
 const Sensor = require('../models/Sensor');
 const Weather = require('../models/Weather');
 const { getAssistantResponse } = require('../services/assistantService');
+const { writeChatAnswer } = require('../services/advisoryWriter');
+const { canAccessPlot } = require('../utils/ownership');
 
 // @desc    Send message to AI assistant
 // @route   POST /api/assistant/chat
 // @access  Private
 exports.chatWithAssistant = async (req, res, next) => {
   try {
-    const { message, language = 'en', plotId } = req.body;
+    const { message, plotId } = req.body;
+    const language = req.body.language || req.user.preferredLanguage || 'en';
 
-    if (!message) {
-      return res.status(400).json({ success: false, message: 'Message content is required' });
-    }
-
-    // 1. Resolve relevant plot
+    // 1. Resolve relevant plot (only one the user may access)
     let selectedPlot = null;
     if (plotId) {
       selectedPlot = await Plot.findById(plotId);
+      if (!selectedPlot) {
+        return res.status(404).json({ success: false, message: 'Plot not found' });
+      }
+      if (!(await canAccessPlot(req.user, selectedPlot))) {
+        return res.status(403).json({ success: false, message: 'Not authorized to access this plot' });
+      }
     } else {
       // Pick farmer's first plot if available
       const userFarms = await Farm.find({ farmerId: req.user.id }).select('_id');
@@ -41,15 +46,11 @@ exports.chatWithAssistant = async (req, res, next) => {
     const weatherDoc = await Weather.findOne({}).sort({ date: -1 });
     const weather = weatherDoc ? weatherDoc.toObject() : { temperature: 30, humidity: 62, rainProbability: 15 };
 
-    // 4. Generate assistant response
-    const responseText = await getAssistantResponse({
-      message,
-      language: language || req.user.preferredLanguage || 'en',
-      user: req.user,
-      plot: selectedPlot,
-      latestMoisture,
-      weather
-    });
+    // 4. Generate assistant response: Gemini when configured, else the keyword assistant
+    const context = { message, language, user: req.user, plot: selectedPlot, latestMoisture, weather };
+    const geminiText = await writeChatAnswer(context);
+    const responseText = geminiText || (await getAssistantResponse(context));
+    const source = geminiText ? 'gemini' : 'rule-based';
 
     // 5. Store in Chat History
     const chat = await ChatMessage.create({
@@ -57,7 +58,8 @@ exports.chatWithAssistant = async (req, res, next) => {
       plotId: selectedPlot ? selectedPlot._id : null,
       message,
       response: responseText,
-      language: language || 'en',
+      language,
+      source,
       timestamp: new Date()
     });
 

@@ -27,6 +27,12 @@ const chatMessageSchema = new mongoose.Schema(
       enum: ['en', 'hi', 'mr', 'kn'],
       default: 'en'
     },
+    // Who wrote the answer: Gemini, or the keyword rule-based assistant.
+    source: {
+      type: String,
+      enum: ['gemini', 'rule-based'],
+      default: 'rule-based'
+    },
     timestamp: {
       type: Date,
       default: Date.now
