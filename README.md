@@ -7,7 +7,9 @@ makes the decision from soil moisture, crop stage, soil type and the rain foreca
 a short advisory in English, Hindi, Marathi or Kannada. The app also shows live agriculture news, a farm map, alerts,
 irrigation logs and analytics.
 
-**Live demo:** _link added after deployment_ · Demo logins: [below](#demo-accounts)
+**Live demo: https://cane-advisory.vercel.app** · Demo logins: [below](#demo-accounts)
+
+[![CI](https://github.com/ManavParekh13/cane-advisory/actions/workflows/ci.yml/badge.svg)](https://github.com/ManavParekh13/cane-advisory/actions/workflows/ci.yml)
 
 ![Cane Advisory landing page](docs/screenshots/home.png)
 
@@ -22,7 +24,7 @@ Legend: ✅ real · 🟡 partial · 🧪 simulated · ❌ not built
 | Accounts, login, roles | ✅ real | bcrypt passwords, JWT. Public sign-up creates farmers only. API-tested, including bad passwords, duplicate emails, expired and forged tokens |
 | Farms and plots | ✅ real | MongoDB. Farmers can only see and change their own data (tested with cross-user attempts) |
 | Irrigation engine | ✅ real | Deterministic agronomic rules, **not** a trained ML model. Decides hours, litres, timing, urgency and stress risk. Unit-tested |
-| Gemini advisory (4 languages) | ✅ real | Gemini writes the explanation; the engine sets every number. Falls back to built-in templates without a key, on errors, after 7 s, or if Gemini's text drops the engine's hours. Each advisory is labelled with its source |
+| Gemini advisory (4 languages) | 🟡 ready, key pending | Gemini writes the explanation; the engine sets every number. Falls back to built-in templates without a key, on errors, after 7 s, or if Gemini's text drops the engine's hours. Each advisory is labelled with its source. **The live site has no Gemini key yet, so it currently serves the template fallback** |
 | Assistant chat | ✅ real | Gemini answers grounded in the plot's latest readings; keyword rules as the fallback, labelled the same way |
 | Live news | ✅ real | Google News RSS for sugarcane, irrigation, weather and market topics in India. Cached 30 minutes; shows the last real result (marked stale) or an error during an outage, never placeholder stories |
 | Analytics | ✅ real | Computed from stored records: water recommended vs applied, acceptance rate, 14-day moisture trend. No "savings" claims against a hypothetical baseline |
@@ -31,7 +33,7 @@ Legend: ✅ real · 🟡 partial · 🧪 simulated · ❌ not built
 | Demo farms and users | 🧪 demo data | Seeded so visitors can try every feature |
 | Health check | ✅ real | `GET /api/health` runs a real database read and reports the version and deployed commit |
 | CI | ✅ real | GitHub Actions: backend tests, frontend tests and the production build on every push |
-| Deployment | ❌ not yet | Target: Vercel (Hobby) + MongoDB Atlas M0. See [DEPLOYMENT.md](DEPLOYMENT.md) |
+| Deployment | ✅ real | Live on Vercel (Hobby) with MongoDB Atlas M0, API in Mumbai (`bom1`). Smoke-tested: pages, health, live news, register/login, farm, plot, advisories in Hindi and Marathi, chat, analytics, cross-user access blocked. See [DEPLOYMENT.md](DEPLOYMENT.md) |
 
 ## Screenshots
 
