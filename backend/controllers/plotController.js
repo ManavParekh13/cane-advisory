@@ -1,6 +1,7 @@
 const Plot = require('../models/Plot');
 const Farm = require('../models/Farm');
 const Sensor = require('../models/Sensor');
+const { canAccessFarm } = require('../utils/ownership');
 
 // @desc    Get all plots (filtered by user if farmer)
 // @route   GET /api/plots
@@ -159,6 +160,17 @@ exports.updatePlot = async (req, res, next) => {
 
     if (req.user.role === 'farmer' && plot.farmId.farmerId.toString() !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Not authorized to edit this plot' });
+    }
+
+    // Moving the plot to another farm: the user must own that farm too.
+    if (req.body.farmId && req.body.farmId !== plot.farmId._id.toString()) {
+      const targetFarm = await Farm.findById(req.body.farmId);
+      if (!targetFarm) {
+        return res.status(404).json({ success: false, message: 'Target farm not found' });
+      }
+      if (!canAccessFarm(req.user, targetFarm)) {
+        return res.status(403).json({ success: false, message: 'Not authorized to move this plot to that farm' });
+      }
     }
 
     plot = await Plot.findByIdAndUpdate(req.params.id, req.body, {

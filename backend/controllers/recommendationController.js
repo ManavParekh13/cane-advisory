@@ -6,6 +6,7 @@ const Weather = require('../models/Weather');
 const Irrigation = require('../models/Irrigation');
 const Alert = require('../models/Alert');
 const { calculateIrrigationRecommendation } = require('../services/irrigationEngine');
+const { canAccessPlot } = require('../utils/ownership');
 
 // @desc    Get recommendations (filtered by user plots if farmer)
 // @route   GET /api/recommendations
@@ -45,6 +46,14 @@ exports.getRecommendations = async (req, res, next) => {
 // @access  Private
 exports.getRecommendationsByPlot = async (req, res, next) => {
   try {
+    const plot = await Plot.findById(req.params.plotId);
+    if (!plot) {
+      return res.status(404).json({ success: false, message: 'Plot not found' });
+    }
+    if (!(await canAccessPlot(req.user, plot))) {
+      return res.status(403).json({ success: false, message: 'Not authorized to access this plot' });
+    }
+
     const recommendations = await AIRecommendation.find({ plotId: req.params.plotId })
       .populate('plotId', 'plotName area cropStage soilType')
       .sort({ createdAt: -1 });
@@ -73,6 +82,9 @@ exports.generateRecommendation = async (req, res, next) => {
     const plot = await Plot.findById(plotId).populate('farmId');
     if (!plot) {
       return res.status(404).json({ success: false, message: 'Plot not found' });
+    }
+    if (!(await canAccessPlot(req.user, plot))) {
+      return res.status(403).json({ success: false, message: 'Not authorized to access this plot' });
     }
 
     // 1. Fetch latest Soil Moisture reading
@@ -166,6 +178,12 @@ exports.acceptRecommendation = async (req, res, next) => {
     if (!recommendation) {
       return res.status(404).json({ success: false, message: 'Recommendation not found' });
     }
+    if (!recommendation.plotId) {
+      return res.status(404).json({ success: false, message: 'The plot for this recommendation no longer exists' });
+    }
+    if (!(await canAccessPlot(req.user, recommendation.plotId))) {
+      return res.status(403).json({ success: false, message: 'Not authorized to act on this recommendation' });
+    }
 
     // Create Scheduled Irrigation record
     const scheduledIrrigation = await Irrigation.create({
@@ -216,6 +234,10 @@ exports.rejectRecommendation = async (req, res, next) => {
     const recommendation = await AIRecommendation.findById(req.params.id);
     if (!recommendation) {
       return res.status(404).json({ success: false, message: 'Recommendation not found' });
+    }
+    const plot = await Plot.findById(recommendation.plotId);
+    if (!(await canAccessPlot(req.user, plot))) {
+      return res.status(403).json({ success: false, message: 'Not authorized to act on this recommendation' });
     }
 
     recommendation.status = 'Rejected';
