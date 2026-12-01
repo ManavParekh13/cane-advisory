@@ -24,6 +24,17 @@ const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_
 
 const textOf = (node) => (node && typeof node === 'object' ? node['#text'] : node) || '';
 
+// Some feeds give the publisher as a bare URL ("https://hrtoday.in/"); show its domain.
+const publisherName = (raw) => {
+  const s = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(s)) return s;
+  try {
+    return new URL(s).hostname.replace(/^www\./, '');
+  } catch {
+    return s;
+  }
+};
+
 /** Parses one RSS document into news items for a category. Exported for tests. */
 const parseFeed = (xml, category) => {
   const doc = parser.parse(xml);
@@ -31,10 +42,11 @@ const parseFeed = (xml, category) => {
   const items = Array.isArray(raw) ? raw : raw ? [raw] : [];
   return items
     .map((item) => {
-      const source = String(textOf(item.source)).trim();
+      const rawSource = String(textOf(item.source)).trim();
+      const source = publisherName(rawSource);
       let title = String(textOf(item.title)).trim();
       // Google News titles end with " - Publisher"; drop it since the source is shown separately.
-      if (source && title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3)).trim();
+      if (rawSource && title.endsWith(` - ${rawSource}`)) title = title.slice(0, -(rawSource.length + 3)).trim();
       const published = new Date(item.pubDate);
       return {
         id: String(textOf(item.guid) || item.link),

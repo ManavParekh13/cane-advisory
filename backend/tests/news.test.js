@@ -33,6 +33,15 @@ test('parseFeed extracts title, publisher, link, date and category', () => {
   });
 });
 
+test('a publisher given as a bare URL is shown as its domain', () => {
+  const xml = `<rss><channel><item><title>Big story - https://www.hrtoday.in/</title>
+    <link>https://news.google.com/rss/articles/X</link><guid>X</guid>
+    <pubDate>Tue, 01 Dec 2026 08:30:00 GMT</pubDate><source url="https://hrtoday.in">https://www.hrtoday.in/</source></item></channel></rss>`;
+  const [item] = news.parseFeed(xml, 'Irrigation');
+  assert.equal(item.source, 'hrtoday.in');
+  assert.equal(item.title, 'Big story');
+});
+
 test('parseFeed copes with an empty feed', () => {
   assert.deepEqual(news.parseFeed('<rss><channel><title>x</title></channel></rss>', 'Weather'), []);
 });
